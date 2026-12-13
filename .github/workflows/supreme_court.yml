@@ -26,6 +26,10 @@ jobs:
           path: |
             target_universe/universe.mm0
             target_universe/universe.mmb
+            target_universe/discovery_trace.mm0
+            target_universe/discovery_trace.mm1
+            target_universe/discovery_trace.mmb
+            target_universe/discovery_trace.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: checked-rust

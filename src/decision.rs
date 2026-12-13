@@ -80,4 +80,71 @@ pub fn pinned(rev: &[u8]) -> (ok: bool)
     true
 }
 
+
+/// An exponent vector for the ordered program [5/2, 5/3].
+/// Valid inputs fit a bounded replay of up to 10,000 transitions.
+pub fn valid_start(s: [u64; 3]) -> (yes: bool)
+    ensures yes == (s[0] + s[1] + s[2] <= 10000),
+{
+    s[0] <= 10000 && s[1] <= 10000 - s[0] && s[2] <= 10000 - s[0] - s[1]
+}
+
+pub fn step(s: [u64; 3]) -> (out: Option<(usize, [u64; 3])>)
+    ensures
+        out.is_none() == (s[0] + s[1] + s[2] > 10000 || (s[0] == 0 && s[1] == 0)),
+        out.is_some() ==> ({
+            let k = out.unwrap().0;
+            let t = out.unwrap().1;
+            &&& ((k == 0 && s[0] > 0 && t[0] + 1 == s[0] && t[1] == s[1])
+                || (k == 1 && s[0] == 0 && s[1] > 0 && t[0] == s[0] && t[1] + 1 == s[1]))
+            &&& t[2] == s[2] + 1
+            &&& t[0] + t[1] + 1 == s[0] + s[1]
+            &&& t[0] + t[1] + t[2] == s[0] + s[1] + s[2]
+        }),
+{
+    if !valid_start(s) { return None; }
+    if s[0] > 0 {
+        Some((0, [s[0] - 1, s[1], s[2] + 1]))
+    } else if s[1] > 0 {
+        Some((1, [s[0], s[1] - 1, s[2] + 1]))
+    } else { None }
+}
+
+/// Replay every transition, requiring an ordered checkpoint at halt.
+pub fn replay(records: &[[u64; 4]]) -> (ok: bool)
+    ensures ok ==> records.len() >= 2 && records[0][0] == 0 &&
+        records[records.len()-1][0] == records[0][1] + records[0][2] &&
+        records[records.len()-1][1] == 0 && records[records.len()-1][2] == 0 &&
+        records[records.len()-1][3] == records[0][1] + records[0][2] + records[0][3],
+{
+    if records.len() < 2 || records[0][0] != 0 { return false; }
+    let mut s = [records[0][1], records[0][2], records[0][3]];
+    if !valid_start(s) { return false; }
+    let mut i = 1usize;
+    let mut time = 0u64;
+    loop
+        invariant
+            records.len() >= 2,
+            records[0][0] == 0,
+            i < records.len(),
+            s[0] + s[1] + s[2] <= 10000,
+            time + s[0] + s[1] == records[0][1] + records[0][2],
+            s[2] == time + records[0][3],
+        decreases s[0] + s[1],
+    {
+        let transition = step(s);
+        if transition.is_none() { return false; }
+        s = transition.unwrap().1;
+        time += 1;
+        let r = records[i];
+        if r[0] < time { return false; }
+        if r[0] == time {
+            if r[1] != s[0] || r[2] != s[1] || r[3] != s[2] { return false; }
+            if i + 1 == records.len() {
+                return s[0] == 0 && s[1] == 0;
+            }
+            i += 1;
+        }
+    }
+}
 }

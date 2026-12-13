@@ -1,0 +1,159 @@
+//! The verifier reconstructs the ordered schedule and the exact operand
+//! stream independently of the compiler. Both sides read only the checkpoints.
+use super::{Result, decision};
+use sha2::{Digest, Sha256};
+use std::fmt::Write;
+
+pub struct Trace {
+    pub source: String,
+    pub names: Vec<String>,
+    pub declarations: String,
+    pub commands: String,
+}
+
+impl Trace {
+    // verus-boundary 0cf86e987e502fd66a0cb616779ae7fd638b6dd5e13a1f2e0223c0f6339f01b2 Map decision::step transitions to named Omega witness statements
+    pub fn from_checkpoints(points: &[[u64; 4]]) -> Result<Self> {
+        if !decision::replay(points) {
+            return Err("invalid checkpoint sequence or missing halt".into());
+        }
+        let [_, a, b, c] = points[0];
+        let mut s = [a, b, c];
+        let mut log = Self {
+            source: "module mm2::replay;\n".into(),
+            names: Vec::new(),
+            declarations: String::new(),
+            commands: String::new(),
+        };
+        let mut count = 24; // eight terms plus sixteen definitions in genesis
+        for time in 0..=a + b {
+            let next = decision::step(s);
+            for k in 0..=next.map_or(1, |(rule, _)| rule) {
+                let name = format!("step{time}_rule{k}");
+                let mut den = [0; 3];
+                den[k] = 1;
+                let size = log.attempt(name, s, den, next.is_some_and(|(rule, _)| rule == k))?;
+                count = decision::next(count, size, 4096)
+                    .ok_or("trace exceeds the L0 declaration capacity")?;
+            }
+            match next {
+                Some((_, t)) => s = t,
+                None => break,
+            }
+        }
+        log.commands.push_str("};\n");
+        Ok(log)
+    }
+
+    // verus-boundary 02e5fbf47ba15b8295532d29c16c873f6a2342991939c7eebe965bee7cfdd345 Encode one attempted fraction into Omega, MM0 and MM1 formats
+    fn attempt(&mut self, name: String, s: [u64; 3], den: [u64; 3], hit: bool) -> Result<usize> {
+        let num = [0, 0, 1];
+        writeln!(self.source, "fn {name}(s: Reg[3], den: Reg[3], num: Reg[3]) -> (bool, Reg[3])
+    witness(s={s:?},den={den:?},num={num:?})
+    requires forall i in 0..3 => s[i] <= 10000 && num[i] <= 10000
+    ensures result.0 == true ==> (forall i in 0..3 => s[i] >= den[i] && result.1[i] == (s[i] - den[i]) + num[i])
+    ensures result.0 == false ==> (exists i in 0..3 => s[i] < den[i]) && result.1 == s
+{{
+    if s >= den {{
+        let next = (s - den) + num;
+        return (true, next);
+    }} else {{
+        return (false, s);
+    }}
+}}")?;
+
+        let mut cells = Vec::new();
+        for i in 0..3 {
+            cells.extend([('s', 10000, s[i]), ('s', 10000, num[i])]);
+        }
+        for i in 0..3 {
+            cells.push(('s', s[i], den[i]));
+            if s[i] < den[i] {
+                break;
+            }
+        }
+        if hit {
+            for i in 0..3 {
+                cells.push(('s', s[i], den[i]));
+            }
+            for i in 0..3 {
+                cells.push(('a', s[i] - den[i], num[i]));
+            }
+        }
+        for (i, &(op, x, y)) in cells.iter().enumerate() {
+            let suffix = if i == 0 {
+                "witness".into()
+            } else if i + 1 == cells.len() {
+                "sound".into()
+            } else {
+                format!("trace{i}")
+            };
+            let z = if op == 'a' {
+                x as i128 + y as i128
+            } else {
+                x as i128 - y as i128
+            };
+            let literal = if z < 0 {
+                format!("{{0 - {}}}", -z)
+            } else {
+                z.to_string()
+            };
+            writeln!(
+                self.commands,
+                "  (arithmetic '{name}_{suffix} '{op} {x} {y} {literal})"
+            )?;
+            let (expected, actual) = expression(op, x, y, z);
+            writeln!(
+                self.declarations,
+                "theorem {name}_{suffix}: $ claim {expected} $ > $ claim {actual} $;"
+            )?;
+        }
+        self.names.push(name);
+        Ok(cells.len())
+    }
+
+    // verus-boundary 8a3e96d2bdba4c6ba55849123402efa41ecc31d1de096c8a7c9716ce5c1f7c40 Decode the MM0 and MM1 envelopes and authenticate the tactic digest
+    pub fn bind(&self, genesis: &str, spec: &str, source: &str, tactic_sha256: &str) -> Result<()> {
+        if !decision::preserved(&self.declarations, spec.strip_prefix(genesis)) {
+            return Err("MM0 operand schedule differs from replay".into());
+        }
+        let tactic = source
+            .strip_prefix(genesis)
+            .and_then(|s| s.strip_prefix('\n'))
+            .and_then(|s| s.strip_suffix(&self.commands))
+            .and_then(|s| s.strip_suffix("\ndo {\n"))
+            .ok_or("MM1 operand schedule differs from replay")?;
+        if format!("{:x}", Sha256::digest(tactic.as_bytes())) != tactic_sha256 {
+            return Err("unexpected trace tactic".into());
+        }
+        Ok(())
+    }
+}
+
+// Recover each carry/borrow from the whole low prefix, independently of the
+// producer's next-carry recurrence. The suffix above the low prefix is live.
+// verus-boundary a38f80840d87ec9936ce804ef287d8943380eb81ec4614264b6b7425f2e2c0f8 Serialize a cell record as two prefix expressions for MM0
+fn expression(op: char, x: u64, y: u64, z: i128) -> (String, String) {
+    let n = 64 - (x | y).leading_zeros();
+    let terminal = match z >> n {
+        -1 => "deficit",
+        0 => "n0",
+        _ => "( b1 n0 )",
+    };
+    let (mut expected, mut actual) = (terminal.to_owned(), terminal.to_owned());
+    let carry = |i| {
+        let m = (1u128 << i) - 1;
+        let (p, q) = (x as u128 & m, y as u128 & m);
+        if op == 'a' { p + q > m } else { p < q }
+    };
+    for i in (0..n).rev() {
+        let cell = format!("{op}{}{}{}", (x >> i) & 1, (y >> i) & 1, u8::from(carry(i)));
+        expected = format!("( b{} {expected} )", (z >> i) & 1);
+        actual = if carry(i + 1) {
+            format!("( {cell} dead {actual} )")
+        } else {
+            format!("( {cell} {actual} dead )")
+        };
+    }
+    (expected, actual)
+}

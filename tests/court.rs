@@ -82,3 +82,60 @@ fn differential_coverage_is_per_function() {
         assert!(check(bad).is_err())
     }
 }
+
+#[test]
+fn ten_steps_require_all_earlier_guards_and_both_halt_guards() {
+    use court::{decision, trace::Trace};
+    let checkpoints = [[0, 4, 6, 0], [1, 3, 6, 1], [4, 0, 6, 4], [10, 0, 0, 10]];
+    let trace = Trace::from_checkpoints(&checkpoints).unwrap();
+    assert_eq!(decision::step([4, 6, 0]), Some((0, [3, 6, 1])));
+    assert_eq!(decision::step([0, 6, 4]), Some((1, [0, 5, 5])));
+    assert_eq!(decision::step([0, 0, 10]), None);
+    assert_eq!(trace.names.len(), 18);
+    assert_eq!(
+        &trace.names[3..6],
+        ["step3_rule0", "step4_rule0", "step4_rule1"]
+    );
+    assert_eq!(&trace.names[16..], ["step10_rule0", "step10_rule1"]);
+    assert_eq!(trace.declarations.lines().count(), 207);
+    let mut wrong = checkpoints;
+    wrong[1] = [1, 4, 5, 1]; // valid denominator, wrong priority
+    assert!(!decision::replay(&wrong));
+    assert!(!decision::replay(&checkpoints[..3]));
+    wrong[1] = wrong[2];
+    assert!(!decision::replay(&wrong));
+    assert!(decision::replay(&[[0, 10000, 0, 0], [10000, 0, 0, 10000]]));
+    assert!(!decision::replay(&[[0, u64::MAX, 1, 0], [1, 0, 0, 0]]));
+}
+
+#[test]
+fn unrelated_valid_arithmetic_cannot_replace_a_trace() {
+    use court::trace::Trace;
+    use sha2::{Digest, Sha256};
+    let trace = Trace::from_checkpoints(&[[0, 1, 1, 0], [2, 0, 0, 2]]).unwrap();
+    let other = Trace::from_checkpoints(&[[0, 2, 0, 0], [2, 0, 0, 2]]).unwrap();
+    let hash = format!("{:x}", Sha256::digest(b"tactic"));
+    let proof = format!("\ntactic\ndo {{\n{}", trace.commands);
+    trace.bind("", &trace.declarations, &proof, &hash).unwrap();
+    assert!(trace.bind("", &other.declarations, &proof, &hash).is_err());
+    assert!(
+        trace
+            .bind(
+                "",
+                &trace.declarations,
+                &proof.replace("tactic", "other"),
+                &hash
+            )
+            .is_err()
+    );
+    assert!(
+        trace
+            .bind(
+                "",
+                &trace.declarations,
+                &proof.replace("rule0", "rule1"),
+                &hash
+            )
+            .is_err()
+    );
+}
