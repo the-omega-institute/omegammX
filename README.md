@@ -1,26 +1,30 @@
-# Start a Chrono Harness repository
+# OmegaMath science packages
 
-[简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md) · [Requirements](spec/catalog.json) · [Contribution tools](.chrono-harness/USAGE.md)
 
-Choose **Use this template → Create a new repository** on GitHub, clone your new repository and install mise. From the repository root, run:
+[Bounded addition](packages/mm1_arith/add.omega) adds two integers up to 100. [Fraction transfer](packages/mm2_fractran/transfer.omega) acts on two prime exponents. For example, with state and denominator `[1,0]` and numerator `[0,1]`, it returns `(true,[0,1])`. An insufficient exponent returns false and the unchanged state.
+
+## Reproduce a result
+
+The kernel has zero axioms. Each public statement is a conditional conversion for a concrete witness or trace step. Its expected observation is a hypothesis. The `_sound` label covers that instance only. The static checks and sampled runs supply separate evidence about the program. They do not establish a theorem for all inputs.
+
+Start at the repository root on Linux with Git, Python 3.11+, a Rust 2024 toolchain, GCC, and network access to GitHub and Cargo. [Omega.toml](Omega.toml) pins candidate revisions. The maintainer of [omegamm0](https://github.com/the-omega-institute/omegamm0) controls the genesis freeze. Compare the digest against an independently approved copy before relying on the result.
 
 ```sh
-mise trust
-mise run harness-setup
+./tools/universe.py build
+./tools/universe.py verify
+python3 tools/court.py --previous theorem_dag.json
 ```
 
-When setup needs GitHub release metadata, it uses the supplied CI credentials or your existing `gh` login for github.com. Check it with `gh auth status --hostname github.com`. Without credentials, public queries share GitHub's anonymous rate limit. Keep tokens out of template answers and version files.
+The [workflow](.github/workflows/supreme_court.yml) separates production and verification.
 
-Setup reads the GitHub repository and default branch from `origin`. Run `mise current` to see the installed tools. Open `AGENTS.md` or `CLAUDE.md` for this project's working instructions. The project starts in English. You can [switch the generated guides and GitHub forms to Simplified Chinese](.chrono-harness/TEMPLATE.md#language).
+1. The build reads packages in manifest order, joins them as `workspace.omega` and runs `omegalang build --workspace --diff-test=5000`. It checks the per-function counts and builds the exported library under `target_universe/cargo_ws/`. Differential testing samples the executable behavior.
+2. A fresh runner receives only `universe.mm0` and `universe.mmb`. It builds the pinned L0 verifier, checks the genesis digest, and requires a witness for each exported instance. It never invokes the generator.
+3. The same runner builds official `mm0-c` directly from its pinned C sources and checks those same two files. Both tools must accept.
+4. The history check reconstructs signatures from the checked specification and edges from MMB theorem references, following local proof helpers. It rejects deletion or changes of previous signatures, including renamed variables. Only whitespace runs and line comments are normalized. Dependencies may change when a proof is replaced. The checked-in [inventory](theorem_dag.json) must equal the regenerated one.
 
-The template's `main` branch pins each component to a specific stable release. Its `dev` branch installs previews. Setup verifies the SHA-256 for your platform. You can also save a different channel or an exact version per tool. [Version selection](.chrono-harness/TEMPLATE.md#tool-versions) · [Component release roadmap](https://github.com/chrono-harness/chrono-harness-main/issues/15)
+When adding a theorem, the last command writes `target_universe/theorem_dag.json` after checking the previous signatures. Review the new inventory, update the tracked file and rerun the comparison. CI always reads the previous inventory from the fixed base commit. Only the initial empty template lacks one. CI artifacts expire after one day.
 
-A host can use a default branch such as `trunk`. The initial push reads the default branch from the GitHub event. Local setup generates case-sensitive branch filters for that branch, `dev` and `main`. On a new repository, start the registered worktree from the parentless default-branch commit and submit the generated workflow and host answers in its first pull request. Rerun setup after renaming the default branch. Pull requests check their merge commit. Landed pushes check the event's before and after commits.
+## Remaining scope
 
-When adding your first source file, register its path, owner and affected checks in [FILEMAP.json](.chrono-harness/FILEMAP.json). Follow the example of `.chrono-harness/verification/template_setup.rs` in the [file registration guide](.chrono-harness/TEMPLATE.md#project-files).
-
-GitHub Actions dependencies receive daily update checks. [Configure Dependabot](.chrono-harness/TEMPLATE.md#dependency-updates)
-
-All components are selected by default. See the [template guide](.chrono-harness/TEMPLATE.md) for installation, local rules and the issue roadmap. Existing projects can use the [Copier template](https://github.com/chrono-harness/chrono-harness-copier). [Component index](https://github.com/chrono-harness/chrono-harness-main)
-
-Template maintainers update affected requirements in feature PRs. Find dependencies and release records by stable ID in the [product specification](spec/catalog.json) and [version policy](https://github.com/chrono-harness/chrono-harness-main/blob/dev/spec/versions.md).
+[Arithmetic](https://github.com/the-omega-institute/omegammX/issues/2) tracks rational bounds, continued fractions and valuations. [Program execution](https://github.com/the-omega-institute/omegammX/issues/3) tracks first-match exclusion, termination and replayable discovery traces. [Geometry and observers](https://github.com/the-omega-institute/omegammX/issues/4) tracks signed grids, arcs, finite horizons and fixed points.

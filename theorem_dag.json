@@ -1,0 +1,54 @@
+{
+  "add_sound": {
+    "signature": "theorem add_sound: $ claim ( b1 ( b1 n0 ) ) $ > $ claim ( a100 ( a010 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "add_trace1": {
+    "signature": "theorem add_trace1: $ claim ( b0 ( b1 ( b0 ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) ) ) ) $ > $ claim ( s000 ( s010 dead ( s101 ( s000 ( s000 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) ) dead ) $;",
+    "uses": []
+  },
+  "add_witness": {
+    "signature": "theorem add_witness: $ claim ( b1 ( b1 ( b0 ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) ) ) ) $ > $ claim ( s010 dead ( s001 dead ( s101 ( s000 ( s000 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) ) ) $;",
+    "uses": []
+  },
+  "transfer_sound": {
+    "signature": "theorem transfer_sound: $ claim ( b1 n0 ) $ > $ claim ( a010 n0 dead ) $;",
+    "uses": []
+  },
+  "transfer_trace1": {
+    "signature": "theorem transfer_trace1: $ claim ( b0 ( b0 ( b1 ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) ) ) ) $ > $ claim ( s000 ( s000 ( s100 ( s000 ( s000 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "transfer_trace2": {
+    "signature": "theorem transfer_trace2: $ claim ( b0 ( b0 ( b1 ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) ) ) ) $ > $ claim ( s000 ( s000 ( s100 ( s000 ( s000 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "transfer_trace3": {
+    "signature": "theorem transfer_trace3: $ claim ( b1 ( b1 ( b0 ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) ) ) ) $ > $ claim ( s010 dead ( s001 dead ( s101 ( s000 ( s000 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) ) ) $;",
+    "uses": []
+  },
+  "transfer_trace4": {
+    "signature": "theorem transfer_trace4: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "transfer_trace5": {
+    "signature": "theorem transfer_trace5: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "transfer_trace6": {
+    "signature": "theorem transfer_trace6: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "transfer_trace7": {
+    "signature": "theorem transfer_trace7: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "transfer_trace8": {
+    "signature": "theorem transfer_trace8: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "transfer_witness": {
+    "signature": "theorem transfer_witness: $ claim ( b1 ( b1 ( b0 ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) ) ) ) $ > $ claim ( s010 dead ( s001 dead ( s101 ( s000 ( s000 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) ) ) $;",
+    "uses": []
+  }
+}

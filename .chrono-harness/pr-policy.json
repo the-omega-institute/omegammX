@@ -2,7 +2,8 @@
   "schema": "chrono-pr-config/v3",
   "gh": "gh",
   "required_checks": [
-    "check / pull_request"
+    "check / pull_request",
+    "verify"
   ],
   "api_timeout_seconds": 60,
   "watch_timeout_seconds": 3600,

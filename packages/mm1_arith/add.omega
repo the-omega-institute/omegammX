@@ -1,0 +1,9 @@
+module mm1::arith;
+
+fn add(x: U64, y: U64) -> U64
+    witness(x=1,y=2)
+    requires x <= 100 && y <= 100
+    ensures result == x + y
+{
+    return x + y;
+}

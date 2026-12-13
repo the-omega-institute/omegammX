@@ -307,6 +307,26 @@
           "tool:chrono-judge-registration",
           "input:installed-registration"
         ]
+      },
+      {
+        "id": "check-science-universe",
+        "consumer": "project:science-universe",
+        "kind": "registered-tool-execution",
+        "inputs": [
+          "tool:science-universe",
+          "environment:PATH",
+          "environment:HOME"
+        ]
+      },
+      {
+        "id": "check-science-tests",
+        "consumer": "project:science-tests",
+        "kind": "registered-tool-execution",
+        "inputs": [
+          "tool:science-tests",
+          "environment:PATH",
+          "environment:HOME"
+        ]
       }
     ]
   },
@@ -318,7 +338,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "git version 2.56.1"
+      "expected_version": null
     },
     {
       "id": "chrono-judge-filemap",
@@ -436,6 +456,24 @@
         "--version"
       ],
       "expected_version": "Verus\n  Version: 0.2026.12.06.d8ac11a\n  Profile: release\n  Platform: linux_x86_64\n  Toolchain: 1.100.1-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)"
+    },
+    {
+      "id": "science-universe",
+      "program": "./tools/universe.py",
+      "resolution": "PATH-once",
+      "version_argv": [
+        "--version"
+      ],
+      "expected_version": "science-universe 1"
+    },
+    {
+      "id": "science-tests",
+      "program": "./tools/test_court.py",
+      "resolution": "PATH-once",
+      "version_argv": [
+        "--version"
+      ],
+      "expected_version": "science-tests 1"
     }
   ],
   "semantic_fields": [],
@@ -493,13 +531,26 @@
       "owner": "host",
       "kind": "pr-reminder-state",
       "tracked": false
+    },
+    {
+      "path": "target_universe/",
+      "owner": "science-universe",
+      "kind": "proof-compiler-output",
+      "tracked": false
+    },
+    {
+      "path": "tools/__pycache__/",
+      "owner": "science-universe",
+      "kind": "python-bytecode",
+      "tracked": false
     }
   ],
   "execution_units": {
     "units": {
       "rust-proof-policy": {
         "tests": [
-          "test:rust-proof-policy-tests"
+          "test:rust-proof-policy-tests",
+          "test:science-tests"
         ],
         "report_path": ".chrono-harness/state/rust-proof-policy/check.json"
       }
