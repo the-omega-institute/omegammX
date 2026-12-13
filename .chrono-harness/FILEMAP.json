@@ -883,6 +883,18 @@
           "to": "test:science-tests"
         }
       ]
+    },
+    {
+      "path": ".chrono-harness/ci/cargo.sh",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
     }
   ],
   "project_edges": [

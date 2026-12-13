@@ -468,7 +468,7 @@
     },
     {
       "id": "cargo",
-      "program": "cargo",
+      "program": "./.chrono-harness/ci/cargo.sh",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
