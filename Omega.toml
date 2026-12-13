@@ -9,8 +9,10 @@ packages = [
     "packages/mm1_arith/add.omega",
     "packages/mm2_fractran/transfer.omega",
     "packages/mm1_arith/rat_step.omega",
+    "packages/mm3_octarcon/arc.omega",
+    "packages/mm4_observer/clock.omega",
 ]
-functions = ["add", "transfer", "rat_step"]
+functions = ["add", "transfer", "rat_step", "arc3", "clock_gap"]
 guarded = ["transfer", "rat_step"]
 
 # Ordered [5/2, 5/3]. Each checkpoint is [time, e2, e3, e5].

@@ -244,6 +244,29 @@ pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Re
     Ok(())
 }
 
+// Compare the verified inventory with independently encoded sample operands.
+// verus-boundary 5fd2b161b7693e829bdb4114c51c5db92c9af2f064b80d814fa889aeada21050 Encode stable_mirror outputs in MM0 and forward each signature to preserved
+pub fn projection(dag: &Dag) -> Result<()> {
+    let (n, gap) = decision::stable_mirror().ok_or("unstable signed observation bounds")?;
+    for (name, op, x, y, z) in [
+        ("arc3_witness", 's', 1, 1, 0),
+        ("arc3_trace1", 's', 1, 1, 0),
+        ("arc3_trace2", 's', 1, 1, 0),
+        ("arc3_trace3", 'a', 1, 1, 2),
+        ("arc3_sound", 'a', 2, 1, i128::from(n)),
+        ("clock_gap_witness", 's', 3, 3, 0),
+        ("clock_gap_trace1", 's', 3, 1, 2),
+        ("clock_gap_sound", 's', 3, 1, i128::from(gap)),
+    ] {
+        let (expected, actual) = trace::expression(op, x, y, z);
+        let sig = format!("theorem {name}: $ claim {expected} $ > $ claim {actual} $;");
+        if !decision::preserved(&sig, dag.get(name).map(|v| v.signature.as_str())) {
+            return Err(format!("unrelated arithmetic for {name}").into());
+        }
+    }
+    Ok(())
+}
+
 // The verifier never builds omegalang or runs files from the compiler artifact.
 // verus-boundary e40b276cca9203cec2f4292da839f87a82129fd9e3d391fa1b0dc358582bc14a Read the arithmetic table and trace records and run both certificate readers
 fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()> {
@@ -422,7 +445,7 @@ pub fn check_history(previous: &Dag, current: &Dag, functions: &[String]) -> Res
     Ok(())
 }
 
-// verus-boundary ea2df50e5e00105793d505956678a08a2129a47f4c3f7d3e2548796ed4f4b3bd Read checked files and write the sorted inventory
+// verus-boundary 48d807098a31918a02368815ff6c77c1e87a9c00db5fccde7cbbcf7597cfe838 Read checked files and write the sorted inventory
 fn history(previous: &str, lock: &Lock) -> Result<()> {
     let dest = Path::new(OUT);
     let dag = archive(
@@ -431,6 +454,7 @@ fn history(previous: &str, lock: &Lock) -> Result<()> {
     )?;
     let old: Dag = serde_json::from_slice(&fs::read(previous)?)?;
     check_history(&old, &dag, &lock.functions)?;
+    projection(&dag)?;
     let bytes = format!("{}\n", serde_json::to_string_pretty(&dag)?);
     fs::write(dest.join("theorem_dag.json"), &bytes)?;
     if bytes != fs::read_to_string("theorem_dag.json")? {

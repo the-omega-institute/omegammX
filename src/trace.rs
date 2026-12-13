@@ -132,8 +132,8 @@ impl Trace {
 
 // Recover each carry/borrow from the whole low prefix, independently of the
 // producer's next-carry recurrence. The suffix above the low prefix is live.
-// verus-boundary a38f80840d87ec9936ce804ef287d8943380eb81ec4614264b6b7425f2e2c0f8 Serialize a cell record as two prefix expressions for MM0
-fn expression(op: char, x: u64, y: u64, z: i128) -> (String, String) {
+// verus-boundary 836a7b89f2daae448de324e83a7711005fcf00e16a6f3a1d541b87e7cebbb340 Serialize a cell record as two prefix expressions for MM0
+pub(super) fn expression(op: char, x: u64, y: u64, z: i128) -> (String, String) {
     let n = 64 - (x | y).leading_zeros();
     let terminal = match z >> n {
         -1 => "deficit",

@@ -1,0 +1,9 @@
+module mm4::observer;
+
+fn clock_gap(left: U64, right: U64) -> U64
+    witness(left=3,right=1)
+    requires left <= 3 && right <= left
+    ensures result == left - right
+{
+    return left - right;
+}

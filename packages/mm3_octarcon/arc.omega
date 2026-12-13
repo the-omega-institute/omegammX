@@ -1,0 +1,9 @@
+module mm3::octarcon;
+
+fn arc3(x: U64, y: U64, z: U64) -> U64
+    witness(x=1,y=1,z=1)
+    requires x <= 1 && y <= 1 && z <= 1
+    ensures result == x + y + z
+{
+    return x + y + z;
+}
