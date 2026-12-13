@@ -435,4 +435,25 @@ pub fn stable_mirror() -> (r: Option<(u64, i16)>)
     }
     Some((n,a[0].1))
 }
+
+/// One input lane is one packed 64-bit argument. The byte order is fixed
+/// when translating reviewed words, before this equality check.
+pub fn bound_witness(bits: u16, expected: &[u8], actual: &[u8]) -> (ok: bool)
+    ensures ok == (bits > 0 && bits % 64 == 0 &&
+                   expected.len()*8 == bits && expected@ == actual@),
+{
+    if bits == 0 || bits % 64 != 0 || (bits / 8) as usize != expected.len() ||
+        expected.len() != actual.len() {return false;}
+    let mut i = 0;
+    while i < actual.len()
+        invariant i <= actual.len() == expected.len(),
+            forall |j:int| 0 <= j < i ==> #[trigger] expected[j] == actual[j],
+        decreases actual.len()-i,
+    {
+        if expected[i] != actual[i] { return false; }
+        i += 1;
+    }
+    assert(expected@ == actual@);
+    true
+}
 }

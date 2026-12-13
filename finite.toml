@@ -1,0 +1,37 @@
+# Hand-audited input words follow each declaration's argument order.
+# Each source hash binds the entire package, including shared declarations.
+[add]
+circuit_sha256 = "497ee1ee390c037505f0abac9b7bd3c16b84e3c8c1f361d52dd83bb2cf359ae3"
+source = "packages/mm1_arith/add.omega"
+source_sha256 = "46a275ee576ee3889b3bbad252099db34712878c205429d653fc9e76bb23cdfc"
+inputs = [1, 2]
+
+[transfer]
+circuit_sha256 = "e9777c1a0aafc06be8420b964b8ec60983cc3b2bdcc3a809a0dad0b1bbe01eac"
+source = "packages/mm2_fractran/transfer.omega"
+source_sha256 = "98363038af9390e876ac9e9793783c303cf941b31c512942c45b7fb472194e7e"
+inputs = [1, 0, 1, 0, 0, 1]
+
+[rat_step]
+circuit_sha256 = "ad9c05989f45d95e17e9db408a1329d394d9818da73b42ad818c70d0baaa5b89"
+source = "packages/mm1_arith/rat_step.omega"
+source_sha256 = "06a3f1b216895643743011d08941631c1fe1c3be4e6721409b71b084554a3fbe"
+inputs = [12, 8]
+
+[arc3]
+circuit_sha256 = "83cc60b81bf3d346f28ad82e443b13c3a63fbe4eedbe696bdd956a1a11dc72bd"
+source = "packages/mm3_octarcon/arc.omega"
+source_sha256 = "8f618fe41abfc58266ecae102b2f6244058d206f19cf9cd48dd2bdec2fd3fa01"
+inputs = [1, 1, 1]
+
+[clock_gap]
+circuit_sha256 = "92f90da97b88e464442964ee313a0fc298e6f644d01ba970c9f3cdbc0916698b"
+source = "packages/mm4_observer/clock.omega"
+source_sha256 = "300bdd42388105575a7563a91aeb4a11b0c4187fce8e447124981e047837de28"
+inputs = [3, 1]
+
+[axis_cost]
+circuit_sha256 = "cf752124311f14f68c2bd4d85553e8755655b6d09ba4c5cd7ddb303bca79cdc0"
+source = "packages/mm4_observer/clock.omega"
+source_sha256 = "300bdd42388105575a7563a91aeb4a11b0c4187fce8e447124981e047837de28"
+inputs = [2]

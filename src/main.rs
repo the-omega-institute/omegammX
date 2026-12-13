@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod decision;
+pub mod finite;
 pub mod trace;
 
 use serde::{Deserialize, Serialize};
@@ -83,7 +84,7 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary dea52bacd2770fd835d993a1cf31fc70ce7bcfac03cb73b588510fd2cd549b1d Run the compiler, Verus and Cargo and publish their artifacts
+// verus-boundary 7cf3571a454ec209c557b185e24fdc4255533aab9566a91a716f26ed784a2d68 Run the compiler, Verus and Cargo and publish their artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
@@ -118,6 +119,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
             "build",
             "--workspace",
             "--emit-module",
+            "--finite",
             "--diff-test=5000",
             &format!("--genesis={}", genesis.display()),
             "--out-dir=out",
@@ -152,6 +154,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
         .arg(work.join("compiled")))?;
     let dest = Path::new(OUT);
     fs::create_dir_all(dest.join("cargo_ws/src"))?;
+    finite::publish(&out, dest, lock)?;
     write_tables(work, &lock.functions, dest)?;
     for file in [
         "cargo_ws/Cargo.toml",
@@ -324,8 +327,8 @@ pub fn projection(dag: &Dag) -> Result<()> {
 }
 
 // The verifier never builds omegalang or runs files from the compiler artifact.
-// verus-boundary 665cae40a7a9c462049f9dcfde2a8a1bcf6a856772ef7a1395d62bad39656be6 Read the arithmetic table and trace records and run both certificate readers
-fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()> {
+// verus-boundary 14ce0d8a215605ec7bb94bae8169ef41f0a3079308397e2dbc9b00d75b9e6ba3 Read the arithmetic table and trace records and run both certificate readers
+fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path, prior: &str) -> Result<()> {
     let dest = Path::new(OUT);
     let trace = trace::Trace::from_checkpoints(&lock.checkpoints)?;
     let rows: Vec<decision::Observation> =
@@ -364,6 +367,12 @@ fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()>
         "-p",
         "omegamm0-cli",
     ]))?;
+    finite::verify(
+        dest,
+        lock,
+        &kernel.join("target/release/omegamm0-cli"),
+        prior,
+    )?;
     let official = checkout(work, "digama0/mm0", &lock.mm0_c)?;
     let verifier = work.join("mm0-c");
     run(Command::new("gcc")
@@ -530,7 +539,7 @@ fn history(previous: &str, lock: &Lock) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary c1b4f4b4bfb3a585a34c23b98ccb9784b721d3b629c7a96c51cb654f726d3c8b Parse CLI options and the lock then dispatch build or verification
+// verus-boundary d42c0b2ec62b881e4a74e13a9778804edbd8f14e7795b5e281f996d52af7d72c Parse CLI options and the lock then dispatch build or verification
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     let lock: Lock = toml::from_str(&fs::read_to_string("Omega.toml")?)?;
@@ -539,8 +548,12 @@ fn main() -> Result<()> {
     {
         return history(previous, &lock);
     }
-    if args.len() != 1 || !matches!(args[0].as_str(), "build" | "verify") {
-        return Err("usage: omega-science build | verify | history PREVIOUS.json".into());
+    if !matches!(args.as_slice(),[mode] if mode=="build")
+        && !matches!(args.as_slice(),[mode,_] if mode=="verify")
+    {
+        return Err(
+            "usage: omega-science build | verify PRIOR.toml | history PREVIOUS.json".into(),
+        );
     }
     let temp = tempfile::tempdir()?;
     let work = temp.path();
@@ -552,6 +565,6 @@ fn main() -> Result<()> {
     if args[0] == "build" {
         build(work, &lock, &genesis)
     } else {
-        verify(work, &lock, &kernel, &genesis)
+        verify(work, &lock, &kernel, &genesis, &args[1])
     }
 }
