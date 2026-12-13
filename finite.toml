@@ -35,3 +35,9 @@ circuit_sha256 = "cf752124311f14f68c2bd4d85553e8755655b6d09ba4c5cd7ddb303bca79cd
 source = "packages/mm4_observer/clock.omega"
 source_sha256 = "300bdd42388105575a7563a91aeb4a11b0c4187fce8e447124981e047837de28"
 inputs = [2]
+
+[mediant]
+circuit_sha256 = "bc4982120b6f6d922b9dc32b9dfade91a0e6d27ea0b303c1fe238832d562ec03"
+source = "packages/mm1_arith/mediant.omega"
+source_sha256 = "0f01643931ad7dac586aac461c45cfc1d0fdbee2d256cead2b25b6b6aadd1322"
+inputs = [1, 3, 1, 2]

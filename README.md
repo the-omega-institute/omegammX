@@ -6,6 +6,21 @@
 
 ## Finite rational arithmetic
 
+[mediant](packages/mm1_arith/mediant.omega) takes two `Reg[2,8]` pairs
+in numerator, denominator order. A numerator can be 0 through 127. A
+denominator must be 1 through 127. The operator adds corresponding lanes
+and keeps the raw pair, so two copies of 1/1 give 2/2. The largest sum
+is 254. The generated Rust checks the bounds on the four `u64` input
+words before computing. A zero denominator or a component above 127
+fails the input assertion and is outside the circuit's accepted domain.
+
+```rust
+use omega_science::omega_mediant;
+assert_eq!(omega_mediant([1, 3, 1, 2]), (true, [2, 5]));
+assert_eq!(omega_mediant([0, 1, 0, 1]), (true, [0, 2]));
+assert_eq!(omega_mediant([127; 4]), (true, [254, 254]));
+```
+
 [rat_step](packages/mm1_arith/rat_step.omega) implements one guarded subtraction.
 The build executes the generated Rust over all 65,280 pairs of an 8-bit
 unsigned dividend and a nonzero 8-bit divisor. In `rat_step.bin`, row
@@ -25,9 +40,9 @@ conversions recorded by the compiler.
 
 The kernel has zero axioms. Each public MM0 statement is a conditional conversion for a concrete witness or trace step. Its expected observation is a hypothesis. The `_sound` label covers that instance only. The static checks and sampled runs supply separate evidence about the program. They do not establish a theorem for all inputs.
 
-For all six public functions, the build adds `finite/<name>.ocirc`, `.witness` and `.lrat` under `target_universe`. L0 evaluates the witness to establish that the filter accepts at least one input. It then checks that no bit assignment can satisfy both the filter and the violation output of the pinned NAND circuit. This covers the encoded finite domain. Source translation and the connection to machine code still depend on review, Verus and differential checks.
+For every public function, the build adds `finite/<name>.ocirc`, `.witness` and `.lrat` under `target_universe`. L0 evaluates the witness to establish that the filter accepts at least one input. It then checks that no bit assignment can satisfy both the filter and the violation output of the pinned NAND circuit. This covers the encoded finite domain. Source translation and the connection to machine code still depend on review, Verus and differential checks.
 
-[finite.toml](finite.toml) binds each package file and circuit by SHA-256 and fixes the witness words in declaration order, flattened across register lanes. Each word occupies eight little-endian bytes. The isolated job compares these pins with the base commit, rejects changed or deleted records and sends all six triples to `omegamm0-cli finite` without installing omegalang or a solver. For the initial migration only, CI checks the digest of the entire pin file against the reviewed value. Add a new function in a new source file to preserve the existing byte commitments. Pin its circuit after reviewing its filter, violation output and witness against that source. A different LRAT derivation is allowed for the same circuit.
+[finite.toml](finite.toml) binds each package file and circuit by SHA-256 and fixes the witness words in declaration order, flattened across register lanes. Each word occupies eight little-endian bytes. The isolated job compares these pins with the base commit, rejects changed or deleted records and sends all certificate triples to `omegamm0-cli finite` without installing omegalang or a solver. For the initial migration only, CI checks the digest of the entire pin file against the reviewed value. Add a new function in a new source file to preserve the existing byte commitments. Pin its circuit after reviewing its filter, violation output and witness against that source. A different LRAT derivation is allowed for the same circuit.
 
 Start at the repository root on Linux with Git, a Rust 2024 toolchain, GCC, and network access to GitHub and Cargo. [Omega.toml](Omega.toml) pins candidate revisions. The maintainer of [omegamm0](https://github.com/the-omega-institute/omegamm0) controls the genesis freeze. Compare the digest against an independently approved copy before relying on the result.
 

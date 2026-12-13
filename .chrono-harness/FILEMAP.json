@@ -760,6 +760,18 @@
       ]
     },
     {
+      "path": "packages/mm1_arith/mediant.omega",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
+    },
+    {
       "path": "packages/mm1_arith/rat_step.omega",
       "owner": "science-universe",
       "surface": "product",
