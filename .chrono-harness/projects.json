@@ -46,37 +46,70 @@
     {
       "id": "science-universe",
       "kind": "production",
-      "language": "python",
-      "manifest": "tools/universe.py",
+      "language": "rust",
+      "manifest": "Cargo.toml",
       "test_project": "science-tests",
       "actions": {
         "build": {
           "operation": "build.universe",
-          "tool": "science-universe",
+          "tool": "cargo",
           "argv": [
+            "run",
+            "--locked",
+            "--release",
+            "--",
             "build"
           ]
         },
         "verify": {
           "operation": "verify.universe",
-          "tool": "science-universe",
+          "tool": "cargo",
           "argv": [
+            "run",
+            "--locked",
+            "--release",
+            "--",
             "verify"
           ]
+        },
+        "prove": {
+          "operation": "verify.decision",
+          "tool": "verus",
+          "argv": [
+            "--crate-type=lib",
+            "--no-cheating",
+            "--no-external-by-default",
+            "--num-threads",
+            "2",
+            "--output-json",
+            "--compile",
+            "--emit=link={operation_state}/verify.decision.rlib,dep-info={operation_state}/verify.decision.rlib.d",
+            "src/decision.rs",
+            "-o",
+            "{operation_state}/verify.decision.rlib",
+            "-Zchecksum-hash-algorithm=sha256"
+          ],
+          "output_contract": {
+            "version": "0.2026.12.06.d8ac11a",
+            "commit": "d8ac11accc6e2977d3f2b528d81cca437b47f18f"
+          }
         }
       }
     },
     {
       "id": "science-tests",
       "kind": "test",
-      "language": "python",
-      "manifest": "tools/test_court.py",
+      "language": "rust",
+      "manifest": "tests/court.rs",
       "tests_for": "science-universe",
       "actions": {
         "execute": {
           "operation": "validate.court",
-          "tool": "science-tests",
-          "argv": []
+          "tool": "cargo",
+          "argv": [
+            "test",
+            "--locked"
+          ]
         }
       }
     }

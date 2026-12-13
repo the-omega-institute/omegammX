@@ -313,7 +313,7 @@
         "consumer": "project:science-universe",
         "kind": "registered-tool-execution",
         "inputs": [
-          "tool:science-universe",
+          "tool:cargo",
           "environment:PATH",
           "environment:HOME"
         ]
@@ -323,9 +323,18 @@
         "consumer": "project:science-tests",
         "kind": "registered-tool-execution",
         "inputs": [
-          "tool:science-tests",
+          "tool:cargo",
           "environment:PATH",
           "environment:HOME"
+        ]
+      },
+      {
+        "id": "prove-science-decisions",
+        "consumer": "project:science-universe",
+        "kind": "verus-library-verification",
+        "inputs": [
+          "tool:verus",
+          "input:proof-verus-launcher"
         ]
       }
     ]
@@ -458,22 +467,13 @@
       "expected_version": "Verus\n  Version: 0.2026.12.06.d8ac11a\n  Profile: release\n  Platform: macos_aarch64\n  Toolchain: 1.100.1-aarch64-apple-darwin (overridden by environment variable RUSTUP_TOOLCHAIN)"
     },
     {
-      "id": "science-universe",
-      "program": "./tools/universe.py",
+      "id": "cargo",
+      "program": "./.chrono-harness/ci/cargo.sh",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
       ],
-      "expected_version": "science-universe 1"
-    },
-    {
-      "id": "science-tests",
-      "program": "./tools/test_court.py",
-      "resolution": "PATH-once",
-      "version_argv": [
-        "--version"
-      ],
-      "expected_version": "science-tests 1"
+      "expected_version": "cargo 1.100.1 (3acc79c0c 2026-11-05)"
     }
   ],
   "semantic_fields": [],
@@ -539,9 +539,9 @@
       "tracked": false
     },
     {
-      "path": "tools/__pycache__/",
-      "owner": "science-universe",
-      "kind": "python-bytecode",
+      "path": "target/",
+      "owner": "science-tests",
+      "kind": "check-result",
       "tracked": false
     }
   ],
