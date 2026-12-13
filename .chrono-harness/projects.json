@@ -69,7 +69,8 @@
             "--locked",
             "--release",
             "--",
-            "verify"
+            "verify",
+            "finite.toml"
           ]
         },
         "prove": {
