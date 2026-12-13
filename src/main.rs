@@ -83,7 +83,7 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary f7b56c86d38b661af5bc3c261625a9150e1c1e89fc8724cadf9771857177d843 Run the compiler and Cargo then publish the artifact files
+// verus-boundary 570cb90a091c4e91c295dd5043c4c8656ccbb84f09b233aa64417d69bacb091b Run the compiler, Verus and Cargo and publish their artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
@@ -117,6 +117,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
         .args([
             "build",
             "--workspace",
+            "--emit-module",
             "--diff-test=5000",
             &format!("--genesis={}", genesis.display()),
             "--out-dir=out",
@@ -126,10 +127,24 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     check_report(&report, &lock.functions, &lock.guarded)?;
     let cargo = out.join("cargo_ws");
     fs::create_dir_all(cargo.join("src"))?;
-    fs::rename(out.join("impl.rs"), cargo.join("src/main.rs"))?;
+    let library = cargo.join("src/lib.rs");
+    fs::rename(out.join("module.rs"), &library)?;
+    run(Command::new(".chrono-harness/bin/verus")
+        .args([
+            "--crate-type=lib",
+            "--no-cheating",
+            "--no-external-by-default",
+        ])
+        .arg(&library))?;
+    let driver = fs::read_to_string(out.join("driver.rs"))?;
+    fs::write(
+        cargo.join("src/main.rs"),
+        format!("use omega_science::*;\n{driver}"),
+    )?;
     fs::write(
         cargo.join("Cargo.toml"),
-        "[package]\nname = \"omega_science\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+        "[package]\nname = \"omega_science\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\
+         [lints.rust]\nunsafe_code = \"forbid\"\nunexpected_cfgs = { level = \"warn\", check-cfg = ['cfg(verus_keep_ghost)'] }\n",
     )?;
     run(Command::new("cargo")
         .current_dir(&cargo)
@@ -141,6 +156,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     for file in [
         "cargo_ws/Cargo.toml",
         "cargo_ws/Cargo.lock",
+        "cargo_ws/src/lib.rs",
         "cargo_ws/src/main.rs",
         "report.json",
     ] {

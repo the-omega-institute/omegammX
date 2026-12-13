@@ -27,7 +27,10 @@ The kernel has zero axioms. Each public statement is a conditional conversion fo
 
 Start at the repository root on Linux with Git, a Rust 2024 toolchain, GCC, and network access to GitHub and Cargo. [Omega.toml](Omega.toml) pins candidate revisions. The maintainer of [omegamm0](https://github.com/the-omega-institute/omegamm0) controls the genesis freeze. Compare the digest against an independently approved copy before relying on the result.
 
+The build uses the registered Verus toolchain. On a fresh checkout use the same bootstrap as the build job.
+
 ```sh
+sh .chrono-harness/ci/bootstrap.sh
 cargo run --locked --release -- build
 cargo run --locked --release -- verify
 cargo run --locked --release -- history theorem_dag.json
@@ -35,10 +38,22 @@ cargo run --locked --release -- history theorem_dag.json
 
 The [workflow](.github/workflows/supreme_court.yml) separates production and verification.
 
-1. The build reads packages in manifest order, joins them as `workspace.omega` and runs `omegalang build --workspace --diff-test=5000`. It checks the per-function counts and checks the exported Rust binary under `target_universe/cargo_ws/`. Differential testing samples the executable behavior.
+1. The build reads packages in manifest order, joins them as `workspace.omega` and runs `omegalang build --workspace --emit-module --diff-test=5000`. It verifies the generated library with Verus and links the command-line driver to that library. Differential testing samples the executable behavior.
 2. A fresh runner receives the specification, proof, replay records and `rat_step.bin`. It builds the pinned L0 verifier, checks the genesis digest, and requires a witness for each exported instance. It never invokes the generator.
 3. The same runner builds official `mm0-c` directly from its pinned C sources and checks the same two pairs. Both tools must accept.
 4. The history check reconstructs signatures from the checked specification and edges from MMB theorem references, following local proof helpers. It rejects deletion or changes of previous signatures, including renamed variables. Only whitespace runs and line comments are normalized. Dependencies may change when a proof is replaced. The checked-in [inventory](theorem_dag.json) must equal the regenerated one.
+
+The checked-rust artifact contains a standalone Cargo crate under `target_universe/cargo_ws/`.
+Add the crate as a path dependency named `omega_science` to call the same operators as the driver.
+For example, the following invocation checks the subtraction guard and returns the remaining numerator.
+
+```rust
+use omega_science::omega_rat_step;
+assert_eq!(omega_rat_step([12, 8]), (true, [4]));
+```
+
+Keep inputs within the preconditions in `src/lib.rs`. Verus checks the contracts during the build.
+The clean job verifies data without building the generator or executing the supplied library.
 
 When adding a theorem, the last command writes `target_universe/theorem_dag.json` after checking the previous signatures. Review the new inventory, update the tracked file and rerun the comparison. CI always reads the previous inventory from the fixed base commit. Only the initial empty template lacks one. CI artifacts expire after one day.
 

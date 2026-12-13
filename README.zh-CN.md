@@ -17,6 +17,7 @@
 Linux 环境需安装 Git、支持 Rust 2024 的工具链及 GCC，并能访问 GitHub 和 Cargo。进入仓库根目录执行以下命令。
 
 ```sh
+sh .chrono-harness/ci/bootstrap.sh
 cargo run --locked --release -- build
 cargo run --locked --release -- verify
 cargo run --locked --release -- history theorem_dag.json
@@ -25,6 +26,15 @@ cargo run --locked --release -- history theorem_dag.json
 [Omega.toml](Omega.toml) 锁定开发候选版本，正式冻结由内核维护者决定。采用结果前需独立核对认可的创世文件摘要。
 
 [验收工作流](.github/workflows/supreme_court.yml) 依清单顺序合并源码，执行每个函数 5000 组差分，并编译导出的 `target_universe/cargo_ws/`。干净作业接收规格、证书、轨迹记录和 `rat_step.bin`，从固定源码构建内核与官方 C 校验器，对两组文件执行含见证的内核校验和独立证明校验。
+
+构建阶段对生成的 Rust 库执行 Verus 契约验证。命令行和外部 Rust 程序可以调用同一份库。将 `target_universe/cargo_ws/` 添加为名为 `omega_science` 的路径依赖后，即可在满足 `src/lib.rs` 前置条件时调用算子。
+
+```rust
+use omega_science::omega_rat_step;
+assert_eq!(omega_rat_step([12, 8]), (true, [4]));
+```
+
+独立复验仅处理数据，不执行提交的库文件。
 
 历史检查从已验收的规格读取签名，从二进制证明提取依赖边并展开局部辅助定理。只规范化空白和行注释，禁止历史定理删除和签名修改。新增定理时，最后一条命令会在核对旧签名后写入 `target_universe/theorem_dag.json`。审查新图，更新[跟踪文件](theorem_dag.json)并再次比较。CI 采用事件固定的基线，只有空模板起点允许缺少历史图。产物保留一天。
 
