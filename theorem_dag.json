@@ -31,6 +31,30 @@
     "signature": "theorem arc3_witness: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
     "uses": []
   },
+  "axis_cost_sound": {
+    "signature": "theorem axis_cost_sound: $ claim ( b1 n0 ) $ > $ claim ( a100 n0 dead ) $;",
+    "uses": []
+  },
+  "axis_cost_trace1": {
+    "signature": "theorem axis_cost_trace1: $ claim ( b1 ( b0 n0 ) ) $ > $ claim ( s100 ( s110 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "axis_cost_trace2": {
+    "signature": "theorem axis_cost_trace2: $ claim ( b0 ( b0 n0 ) ) $ > $ claim ( s000 ( s110 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "axis_cost_trace3": {
+    "signature": "theorem axis_cost_trace3: $ claim ( b1 n0 ) $ > $ claim ( a100 n0 dead ) $;",
+    "uses": []
+  },
+  "axis_cost_trace4": {
+    "signature": "theorem axis_cost_trace4: $ claim ( b1 ( b1 deficit ) ) $ > $ claim ( s100 ( s010 dead deficit ) dead ) $;",
+    "uses": []
+  },
+  "axis_cost_witness": {
+    "signature": "theorem axis_cost_witness: $ claim ( b1 ( b0 n0 ) ) $ > $ claim ( s010 dead ( s101 n0 dead ) ) $;",
+    "uses": []
+  },
   "clock_gap_sound": {
     "signature": "theorem clock_gap_sound: $ claim ( b0 ( b1 n0 ) ) $ > $ claim ( s110 ( s100 n0 dead ) dead ) $;",
     "uses": []

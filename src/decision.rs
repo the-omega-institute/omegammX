@@ -315,6 +315,34 @@ pub fn read_axis(axis: i8) -> (r: Option<(u8, i16)>)
     }
 }
 
+/// Native flag and cost pairs in X, Y, Z order.
+pub fn valid_clock(rows: &[u8]) -> (ok: bool)
+    ensures ok == (rows.len() == 6 && rows[0] == 1 && rows[1] == 3 &&
+        rows[2] == 1 && rows[3] == 1 && rows[4] == 1 && rows[5] == 2),
+{
+    if rows.len() != 6 { return false; }
+    let mut i = 0usize;
+    while i < 3
+        invariant
+            rows.len() == 6, i <= 3,
+            i > 0 ==> rows[0] == 1 && rows[1] == 3,
+            i > 1 ==> rows[2] == 1 && rows[3] == 1,
+            i > 2 ==> rows[4] == 1 && rows[5] == 2,
+        decreases 3-i,
+    {
+        let axis = (i + 1) as i8;
+        let cost = rows[2*i + 1] as i16;
+        let positive = read_axis(axis);
+        let negative = read_axis(-axis);
+        if rows[2*i] != 1 || positive.is_none() || negative.is_none() ||
+            positive.unwrap().1 != cost || negative.unwrap().1 != cost {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 /// The whole image of the three positive basis vectors specifies an action.
 pub fn arc(axes: [i8; 3], denominator: u64) -> (r: Option<(u64,u64)>)
     ensures r.is_some() ==> denominator > 0 && r.unwrap().0 == 3 && r.unwrap().1 == denominator,

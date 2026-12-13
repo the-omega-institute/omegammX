@@ -7,3 +7,13 @@ fn clock_gap(left: U64, right: U64) -> U64
 {
     return left - right;
 }
+
+// Axis magnitude maps to the same clock cost in either direction.
+fn axis_cost(axis: U64) -> U64
+    witness(axis=2)
+    requires 1 <= axis && axis <= 3
+    ensures result == select(axis <= 1, 3, select(axis <= 2, 1, 2))
+{
+    let yz = select(axis <= 2, 1, 2);
+    return select(axis <= 1, 3, yz);
+}

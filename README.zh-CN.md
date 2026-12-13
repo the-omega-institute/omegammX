@@ -25,7 +25,7 @@ cargo run --locked --release -- history theorem_dag.json
 
 [Omega.toml](Omega.toml) 锁定开发候选版本，正式冻结由内核维护者决定。采用结果前需独立核对认可的创世文件摘要。
 
-[验收工作流](.github/workflows/supreme_court.yml) 依清单顺序合并源码，执行每个函数 5000 组差分，并编译导出的 `target_universe/cargo_ws/`。干净作业接收规格、证书、轨迹记录和 `rat_step.bin`，从固定源码构建内核与官方 C 校验器，对两组文件执行含见证的内核校验和独立证明校验。
+[验收工作流](.github/workflows/supreme_court.yml) 依清单顺序合并源码，执行每个函数 5000 组差分，并编译导出的 `target_universe/cargo_ws/`。干净作业接收规格、证书、轨迹记录、`axis_cost.bin` 和 `rat_step.bin`，从固定源码构建内核与官方 C 校验器，对两组文件执行含见证的内核校验和独立证明校验。
 
 构建阶段对生成的 Rust 库执行 Verus 契约验证。命令行和外部 Rust 程序可以调用同一份库。将 `target_universe/cargo_ws/` 添加为名为 `omega_science` 的路径依赖后，即可在满足 `src/lib.rs` 前置条件时调用算子。
 
@@ -48,6 +48,8 @@ assert_eq!(omega_rat_step([12, 8]), (true, [4]));
 
 有理格点分母取 4，±1、±2、±3 表示三个轴的六个单位方向。[三段单位路径](packages/mm3_octarcon/arc.omega) 的图距离长度为 3/4。测试枚举 48 个带符号的坐标变换和 2,304 个复合结果。镜像沿用 OmegaMath 的 [swapXY](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Geometry/OctantEdgeSum.lean)。
 
-有限观测采用 [archiveSynchronizedEdge、row 和 paths](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Computability/ArchiveClockSignedTables.lean) 的一个实例。样例将 X、Y、Z 轴成本分别取为 3、1、2，单位边读数相同才允许同步。XYZ 和 YXZ 的[成本差](packages/mm4_observer/clock.omega)为 +2、-2、0。计入每个顶点的空路径后，视域 3 的四行区间为 [0,2]、[-2,0]、[0,0]、[0,0]，视域 4 再次计算保持不变。历史验收将八条具体运算转换与样例绑定，枚举、行递推和条件转换各自提供不同证据。
+有限观测采用 [archiveSynchronizedEdge、row 和 paths](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Computability/ArchiveClockSignedTables.lean) 的一个实例。样例将 X、Y、Z 轴成本分别取为 3、1、2，单位边读数相同才允许同步。XYZ 和 YXZ 的[成本差](packages/mm4_observer/clock.omega)为 +2、-2、0。计入每个顶点的空路径后，视域 3 的四行区间为 [0,2]、[-2,0]、[0,0]、[0,0]，视域 4 再次计算保持不变。历史验收将十四条具体运算转换与样例绑定，枚举、行递推和条件转换各自提供不同证据。
 
 [Verus](src/decision.rs) 验证差分计数、提交号、签名相等、必需导出和字节边界等判断。[Rust](src/main.rs) 负责格式解析、数据关联、外部命令和输入输出。证明依赖这些观测正确。运行 `cargo test --locked` 检查解析和比较实例。
+
+[axis_cost](packages/mm4_observer/clock.omega) 用无符号条件选择计算轴成本。构建时执行生成的 Rust 库，输入依次为 1、2、3。隔离作业读取 `axis_cost.bin` 的三组执行标记和成本，分别与各轴正负两个方向的读数比较。该函数的六条 MM0 转换只覆盖输入 2、输出 1 的实例。

@@ -83,7 +83,7 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary 7d97ffd8640490bb508e4e31ad3144a7cc2001ca71fd26c8083034e15fc1983b Run the compiler, Verus and Cargo and publish their artifacts
+// verus-boundary dea52bacd2770fd835d993a1cf31fc70ce7bcfac03cb73b588510fd2cd549b1d Run the compiler, Verus and Cargo and publish their artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
@@ -152,7 +152,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
         .arg(work.join("compiled")))?;
     let dest = Path::new(OUT);
     fs::create_dir_all(dest.join("cargo_ws/src"))?;
-    write_table(work, &lock.functions, dest)?;
+    write_tables(work, &lock.functions, dest)?;
     for file in [
         "cargo_ws/Cargo.toml",
         "cargo_ws/Cargo.lock",
@@ -209,16 +209,23 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary 6ffb7aad14cc3496e9e9064171f05634893518545501f8aa84a626d5fae35dd3 Stream finite input pairs to native Rust and decode its output for decision::valid_table
-fn write_table(work: &Path, names: &[String], dest: &Path) -> Result<()> {
+// verus-boundary 0b624baf3dd2b7c58d5520fb093b17d4d6286a0f2e4448f0d93dacac2ccc7e2d Decode generated axis and arithmetic rows for independent table checks
+fn write_tables(work: &Path, names: &[String], dest: &Path) -> Result<()> {
     use std::io::Write;
     let id = names
         .iter()
         .position(|name| name == "rat_step")
         .ok_or("missing rat_step")?;
+    let clock = names
+        .iter()
+        .position(|name| name == "axis_cost")
+        .ok_or("missing axis_cost")?;
     let mut input = tempfile::tempfile_in(work)?;
     {
         let mut stream = std::io::BufWriter::new(&mut input);
+        for axis in 1..=3 {
+            writeln!(stream, "{clock} {axis}")?;
+        }
         for x in 0..=255 {
             for d in 1..=255 {
                 writeln!(stream, "{id} {x} {d}")?;
@@ -232,19 +239,24 @@ fn write_table(work: &Path, names: &[String], dest: &Path) -> Result<()> {
         .stderr(std::process::Stdio::inherit())
         .output()?;
     if !output.status.success() {
-        return Err(format!("rat_step exited {}", output.status).into());
+        return Err(format!("table driver exited {}", output.status).into());
     }
-    let mut rows = Vec::with_capacity(130560);
+    let mut rows = Vec::with_capacity(6 + 130560);
     for line in std::str::from_utf8(&output.stdout)?.lines() {
         let (flag, result) = line.split_once(' ').ok_or("missing result")?;
         rows.push(u8::from(flag.parse::<bool>()?));
         let [digit]: [u8; 1] = serde_json::from_str(result)?;
         rows.push(digit);
     }
-    if !decision::valid_table(&rows) {
+    let (clock, arithmetic) = rows.split_at_checked(6).ok_or("missing clock output")?;
+    if !decision::valid_clock(clock) {
+        return Err("invalid axis_cost output".into());
+    }
+    if !decision::valid_table(arithmetic) {
         return Err("invalid rat_step output".into());
     }
-    fs::write(dest.join("rat_step.bin"), rows)?;
+    fs::write(dest.join("axis_cost.bin"), clock)?;
+    fs::write(dest.join("rat_step.bin"), arithmetic)?;
     Ok(())
 }
 
@@ -277,7 +289,7 @@ pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Re
 }
 
 // Compare the verified inventory with independently encoded sample operands.
-// verus-boundary 5fd2b161b7693e829bdb4114c51c5db92c9af2f064b80d814fa889aeada21050 Encode stable_mirror outputs in MM0 and forward each signature to preserved
+// verus-boundary 3fd89266410a1de3531959b17afdd9bc2f08851916004722c7c333fe2f7340ef Encode stable_mirror outputs in MM0 and forward each signature to preserved
 pub fn projection(dag: &Dag) -> Result<()> {
     let (n, gap) = decision::stable_mirror().ok_or("unstable signed observation bounds")?;
     for (name, op, x, y, z) in [
@@ -289,6 +301,18 @@ pub fn projection(dag: &Dag) -> Result<()> {
         ("clock_gap_witness", 's', 3, 3, 0),
         ("clock_gap_trace1", 's', 3, 1, 2),
         ("clock_gap_sound", 's', 3, 1, i128::from(gap)),
+        ("axis_cost_witness", 's', 2, 1, 1),
+        ("axis_cost_trace1", 's', 3, 2, 1),
+        ("axis_cost_trace2", 's', 2, 2, 0),
+        ("axis_cost_trace3", 'a', 1, 0, 1),
+        ("axis_cost_trace4", 's', 1, 2, -1),
+        (
+            "axis_cost_sound",
+            'a',
+            1,
+            0,
+            i128::from(decision::read_axis(2).ok_or("missing Y")?.1),
+        ),
     ] {
         let (expected, actual) = trace::expression(op, x, y, z);
         let sig = format!("theorem {name}: $ claim {expected} $ > $ claim {actual} $;");
@@ -300,7 +324,7 @@ pub fn projection(dag: &Dag) -> Result<()> {
 }
 
 // The verifier never builds omegalang or runs files from the compiler artifact.
-// verus-boundary aa0d29255a0f74c4051bf5af78487e8ab5ca4f256c0e8d57640e8dd6f807e47c Read the arithmetic table and trace records and run both certificate readers
+// verus-boundary 665cae40a7a9c462049f9dcfde2a8a1bcf6a856772ef7a1395d62bad39656be6 Read the arithmetic table and trace records and run both certificate readers
 fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()> {
     let dest = Path::new(OUT);
     let trace = trace::Trace::from_checkpoints(&lock.checkpoints)?;
@@ -322,6 +346,10 @@ fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()>
         "Replayed {} native rule attempts, including the halt",
         trace.names.len()
     );
+    if !decision::valid_clock(&fs::read(dest.join("axis_cost.bin"))?) {
+        return Err("invalid axis_cost table".into());
+    }
+    println!("Verified X, Y, Z costs against both directions");
     let rows = fs::read(dest.join("rat_step.bin"))?;
     if !decision::valid_table(&rows) {
         return Err("invalid rat_step table".into());
