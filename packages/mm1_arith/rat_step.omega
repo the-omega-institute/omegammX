@@ -1,0 +1,14 @@
+module mm1::rat;
+
+fn rat_step(x: Reg[1], d: Reg[1]) -> (bool, Reg[1])
+    witness(x=[12],d=[8])
+    requires forall i in 0..1 => x[i] <= 255 && 1 <= d[i] && d[i] <= 255
+    ensures result.0 == true ==> (forall i in 0..1 => x[i] >= d[i] && result.1[i] == x[i] - d[i])
+    ensures result.0 == false ==> (exists i in 0..1 => x[i] < d[i]) && result.1 == x
+{
+    if x >= d {
+        return (true, x - d);
+    } else {
+        return (false, x);
+    }
+}

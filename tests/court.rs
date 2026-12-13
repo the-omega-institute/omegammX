@@ -139,3 +139,70 @@ fn unrelated_valid_arithmetic_cannot_replace_a_trace() {
             .is_err()
     );
 }
+
+fn reference_table() -> Vec<u8> {
+    let mut rows = Vec::with_capacity(130560);
+    for n in 0..=u8::MAX {
+        for d in 1..=u8::MAX {
+            rows.extend([u8::from(n >= d), n.checked_sub(d).unwrap_or(n)]);
+        }
+    }
+    rows
+}
+
+#[test]
+fn rational_table_must_cover_both_branches_exactly() {
+    use court::decision::*;
+    let mut rows = reference_table();
+    assert!(valid_table(&rows));
+    assert!(!valid_table(&rows[2..]));
+    for i in [0, 1, 510, 511, 130558, 130559] {
+        rows[i] ^= 1;
+        assert!(!valid_table(&rows));
+        rows[i] ^= 1;
+    }
+    for b in 1..=8 {
+        let limit = 1u16 << b;
+        assert!(fits(b, limit - 1, limit - 1));
+        assert!(!fits(b, limit, 1));
+        assert!(!fits(b, 1, limit));
+    }
+    assert_eq!(fraction(&rows, 0, 1, 1), None);
+    assert_eq!(fraction(&rows, 9, 1, 1), None);
+    assert_eq!(fraction(&rows, 8, 1, 0), None);
+    assert_eq!(fraction(&rows, 8, 12, 8), Some(vec![1, 2]));
+    assert_eq!(valuation(&rows, 8, 12, 8, 2), Some(-1));
+    for p in [0, 1, 4, 9, 25, 255, 256] {
+        assert_eq!(valuation(&rows, 8, 12, 8, p), None);
+    }
+}
+
+#[test]
+fn every_pair_replays_the_euclidean_algorithm() {
+    use court::decision::*;
+    fn ord(mut a: u16, p: u16) -> i16 {
+        assert!(a > 0);
+        let mut count = 0;
+        while a % p == 0 {
+            a /= p;
+            count += 1;
+        }
+        count
+    }
+    let rows = reference_table();
+    for n in 0..=255 {
+        for d in 1..=255 {
+            let (mut a, mut b) = (n, d);
+            let mut digits = Vec::new();
+            while b > 0 {
+                digits.push(a / b);
+                (a, b) = (b, a % b);
+            }
+            assert_eq!(fraction(&rows, 8, n, d).unwrap(), digits);
+            for p in [2, 3, 5] {
+                let expected = (n != 0).then(|| ord(n, p) - ord(d, p));
+                assert_eq!(valuation(&rows, 8, n, d, p), expected);
+            }
+        }
+    }
+}

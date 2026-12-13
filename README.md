@@ -4,6 +4,23 @@
 
 [Bounded addition](packages/mm1_arith/add.omega) adds two integers up to 100. [Fraction transfer](packages/mm2_fractran/transfer.omega) acts on two prime exponents. For example, with state and denominator `[1,0]` and numerator `[0,1]`, it returns `(true,[0,1])`. An insufficient exponent returns false and the unchanged state.
 
+## Finite rational arithmetic
+
+[rat_step](packages/mm1_arith/rat_step.omega) implements one guarded subtraction.
+The build executes the generated Rust over all 65,280 pairs of an 8-bit
+unsigned dividend and a nonzero 8-bit divisor. In `rat_step.bin`, row
+`255*x + d - 1` stores two bytes, the execution flag and the new dividend.
+The separate verifier checks every row before using this table.
+
+For nonnegative magnitudes with a horizon of 1 through 8 bits, the
+[arithmetic routines](src/decision.rs) replay Euclidean division and
+prime valuation. Each subtraction decreases the remainder. Each continued
+fraction step decreases the divisor. Exact division by a prime decreases
+the positive argument. For 12/8 the digits are [1, 2] and the valuation
+at 2 is -1. Zero has no finite valuation. Composite bases are rejected.
+The table covers this finite domain. The MM0 statements cover the specific
+conversions recorded by the compiler.
+
 ## Reproduce a result
 
 The kernel has zero axioms. Each public statement is a conditional conversion for a concrete witness or trace step. Its expected observation is a hypothesis. The `_sound` label covers that instance only. The static checks and sampled runs supply separate evidence about the program. They do not establish a theorem for all inputs.
@@ -19,7 +36,7 @@ cargo run --locked --release -- history theorem_dag.json
 The [workflow](.github/workflows/supreme_court.yml) separates production and verification.
 
 1. The build reads packages in manifest order, joins them as `workspace.omega` and runs `omegalang build --workspace --diff-test=5000`. It checks the per-function counts and checks the exported Rust binary under `target_universe/cargo_ws/`. Differential testing samples the executable behavior.
-2. A fresh runner receives the specification, proof and replay records. It builds the pinned L0 verifier, checks the genesis digest, and requires a witness for each exported instance. It never invokes the generator.
+2. A fresh runner receives the specification, proof, replay records and `rat_step.bin`. It builds the pinned L0 verifier, checks the genesis digest, and requires a witness for each exported instance. It never invokes the generator.
 3. The same runner builds official `mm0-c` directly from its pinned C sources and checks the same two pairs. Both tools must accept.
 4. The history check reconstructs signatures from the checked specification and edges from MMB theorem references, following local proof helpers. It rejects deletion or changes of previous signatures, including renamed variables. Only whitespace runs and line comments are normalized. Dependencies may change when a proof is replaced. The checked-in [inventory](theorem_dag.json) must equal the regenerated one.
 
