@@ -65,6 +65,16 @@ The separate [replay](src/trace.rs) reads checkpoints of the form
 Six failed guards precede the second rule's six steps. Both guards fail at
 `[0,0,10]`. The 18 attempts produce 207 conditional conversions.
 
+The build also runs the generated Rust executable from the initial exponents.
+Each response supplies the next input. A hit restarts at the first rule.
+A miss tries the next rule or stops if both have failed. The build records
+each response as `[rule_index, hit, [e2, e3, e5]]` in `native_trace.json`.
+For example, attempt five returns `[0, false, [0, 6, 4]]`. Attempt six
+returns `[1, true, [0, 5, 5]]`. The isolated job compares every row with
+the independent replay, including order and length. Verus checks that
+comparison on the decoded rows. The process, transport and JSON decoder
+remain outside this proof.
+
 The build writes `discovery_trace.mm0`, `discovery_trace.mm1`,
 `discovery_trace.mmb` and a JSON coverage report to `target_universe/`.
 The independent job replays all checkpoints, regenerates the exact MM0

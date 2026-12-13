@@ -109,6 +109,52 @@ fn ten_steps_require_all_earlier_guards_and_both_halt_guards() {
 }
 
 #[test]
+fn native_chain_consumes_each_reply_and_checks_halt() {
+    use court::trace::Trace;
+    let trace = Trace::from_checkpoints(&[[0, 1, 1, 0], [2, 0, 0, 2]]).unwrap();
+    let replies =
+        "true [0, 1, 1]\nfalse [0, 1, 1]\ntrue [0, 0, 2]\nfalse [0, 0, 2]\nfalse [0, 0, 2]\n";
+    let mut requests = Vec::new();
+    let rows = trace.drive(&mut requests, replies.as_bytes()).unwrap();
+    assert_eq!(
+        String::from_utf8(requests).unwrap(),
+        concat!(
+            "0 1 1 0 1 0 0 0 0 1\n",
+            "1 0 1 1 1 0 0 0 0 1\n",
+            "2 0 1 1 0 1 0 0 0 1\n",
+            "3 0 0 2 1 0 0 0 0 1\n",
+            "4 0 0 2 0 1 0 0 0 1\n",
+        )
+    );
+    trace.check_native(&rows).unwrap();
+    for invalid in [
+        replies.replacen("true", "false", 1),
+        replies.replacen("0, 1, 1", "1, 0, 1", 1),
+        replies.replacen("false [0, 1, 1]", "false [0, 0, 1]", 1),
+        replies.replacen("true", "bad", 1),
+        replies[..replies.len() - 2].to_owned(),
+        format!("{replies}false [0, 0, 2]\n"),
+    ] {
+        assert!(trace.drive(Vec::new(), invalid.as_bytes()).is_err());
+    }
+    for index in 0..rows.len() {
+        let mut wrong = rows.clone();
+        wrong[index].0 = 1 - wrong[index].0;
+        assert!(trace.check_native(&wrong).is_err());
+        wrong[index] = rows[index];
+        wrong[index].1 = !wrong[index].1;
+        assert!(trace.check_native(&wrong).is_err());
+        wrong[index] = rows[index];
+        wrong[index].2[2] += 1;
+        assert!(trace.check_native(&wrong).is_err());
+    }
+    assert!(trace.check_native(&rows[..4]).is_err());
+    let mut extra = rows.clone();
+    extra.push(rows[4]);
+    assert!(trace.check_native(&extra).is_err());
+}
+
+#[test]
 fn unrelated_valid_arithmetic_cannot_replace_a_trace() {
     use court::trace::Trace;
     use sha2::{Digest, Sha256};

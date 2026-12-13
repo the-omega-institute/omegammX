@@ -110,6 +110,33 @@ pub fn step(s: [u64; 3]) -> (out: Option<(usize, [u64; 3])>)
     } else { None }
 }
 
+/// Rule index, guard result and all three registers after the attempt.
+pub type Observation = (usize, bool, [u64; 3]);
+
+pub fn same_run(expected: &[Observation], actual: &[Observation]) -> (ok: bool)
+    ensures ok == (expected.len() == actual.len() &&
+        forall |j: int| 0 <= j < expected.len() ==> expected[j] == actual[j]),
+{
+    if expected.len() != actual.len() { return false; }
+    let mut i = 0usize;
+    while i < expected.len()
+        invariant
+            i <= expected.len() == actual.len(),
+            forall |j: int| 0 <= j < i ==> expected[j] == actual[j],
+        decreases expected.len() - i,
+    {
+        let (k, hit, state) = expected[i];
+        let (l, fired, observed) = actual[i];
+        if k != l || hit != fired ||
+           state[0] != observed[0] || state[1] != observed[1] || state[2] != observed[2] {
+            return false;
+        }
+        assert(state@ == observed@);
+        i += 1;
+    }
+    true
+}
+
 /// Replay every transition, requiring an ordered checkpoint at halt.
 pub fn replay(records: &[[u64; 4]]) -> (ok: bool)
     ensures ok ==> records.len() >= 2 && records[0][0] == 0 &&

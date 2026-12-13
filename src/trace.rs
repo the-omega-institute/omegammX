@@ -4,7 +4,11 @@ use super::{Result, decision};
 use sha2::{Digest, Sha256};
 use std::fmt::Write;
 
+use decision::Observation;
+
 pub struct Trace {
+    initial: [u64; 3],
+    expected: Vec<Observation>,
     pub source: String,
     pub names: Vec<String>,
     pub declarations: String,
@@ -12,7 +16,7 @@ pub struct Trace {
 }
 
 impl Trace {
-    // verus-boundary 0cf86e987e502fd66a0cb616779ae7fd638b6dd5e13a1f2e0223c0f6339f01b2 Map decision::step transitions to named Omega witness statements
+    // verus-boundary 01e3089064d5769d5ac7be1319d78eb8c376e2b1492e08deb04602d2493724c4 Map decision::step transitions to named Omega witness statements
     pub fn from_checkpoints(points: &[[u64; 4]]) -> Result<Self> {
         if !decision::replay(points) {
             return Err("invalid checkpoint sequence or missing halt".into());
@@ -20,6 +24,8 @@ impl Trace {
         let [_, a, b, c] = points[0];
         let mut s = [a, b, c];
         let mut log = Self {
+            initial: s,
+            expected: Vec::new(),
             source: "module mm2::replay;\n".into(),
             names: Vec::new(),
             declarations: String::new(),
@@ -32,7 +38,10 @@ impl Trace {
                 let name = format!("step{time}_rule{k}");
                 let mut den = [0; 3];
                 den[k] = 1;
-                let size = log.attempt(name, s, den, next.is_some_and(|(rule, _)| rule == k))?;
+                let hit = next.filter(|(rule, _)| *rule == k);
+                log.expected
+                    .push((k, hit.is_some(), hit.map_or(s, |(_, t)| t)));
+                let size = log.attempt(name, s, den, hit.is_some())?;
                 count = decision::next(count, size, 4096)
                     .ok_or("trace exceeds the L0 declaration capacity")?;
             }
@@ -43,6 +52,48 @@ impl Trace {
         }
         log.commands.push_str("};\n");
         Ok(log)
+    }
+
+    // verus-boundary ad54e7ffc19b17e8df7fc6e2a8f5540e02637194d8b46b937c767d81cc898362 Drive the generated line protocol and decode its three-register responses
+    pub fn drive(
+        &self,
+        mut input: impl std::io::Write,
+        mut output: impl std::io::BufRead,
+    ) -> Result<Vec<Observation>> {
+        let mut state = self.initial;
+        let mut rule = 0;
+        let mut rows = Vec::new();
+        let mut reply = String::new();
+        for id in 0..self.names.len() {
+            let [a, b, c] = state;
+            let [d, e] = if rule == 0 { [1, 0] } else { [0, 1] };
+            writeln!(input, "{id} {a} {b} {c} {d} {e} 0 0 0 1")?;
+            input.flush()?;
+            reply.clear();
+            output.read_line(&mut reply)?;
+            let (flag, values) = reply.split_once(' ').ok_or("missing native state")?;
+            let hit = flag.parse::<bool>()?;
+            state = serde_json::from_str(values)?;
+            rows.push((rule, hit, state));
+            if !hit && rule == 1 {
+                break;
+            }
+            rule = usize::from(!hit);
+        }
+        drop(input);
+        if !output.fill_buf()?.is_empty() {
+            return Err("extra native response".into());
+        }
+        self.check_native(&rows)?;
+        Ok(rows)
+    }
+
+    // verus-boundary e47afced6a6243b32c942afdbc032ba64b833d8a3394340b65b5eaf9ff40f55b Compare decoded attempts against the ordered results of decision::step
+    pub fn check_native(&self, rows: &[Observation]) -> Result<()> {
+        if !decision::same_run(&self.expected, rows) {
+            return Err("native rule or state differs from checkpoint replay".into());
+        }
+        Ok(())
     }
 
     // verus-boundary 02e5fbf47ba15b8295532d29c16c873f6a2342991939c7eebe965bee7cfdd345 Encode one attempted fraction into Omega, MM0 and MM1 formats
