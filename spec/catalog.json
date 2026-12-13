@@ -1,7 +1,24 @@
 {
   "schema": 2,
-  "repository": "chrono-harness/chrono-harness-template",
+  "repository": "the-omega-institute/omegammX",
   "requirements": [
+    {
+      "id": "science/concrete-universe",
+      "title": "零公理实例转换及历史保护",
+      "behavior": "科学包产出无导入 MM0、MMB、Rust 和定理图。每条公开结论都以观测为前提。",
+      "acceptance": [
+        "每个函数执行 5000 组差分，核对具体加法和守卫分数转移的见证。",
+        "隔离作业用 L0 和官方 C 校验器核验相同文件。",
+        "更新公开定理图，拒绝删除或改变历史签名。"
+      ],
+      "requires": [
+        "omegamm0/genesis",
+        "omegalang/workspace"
+      ],
+      "evidence": [
+        "https://github.com/the-omega-institute/omegammX/issues/1"
+      ]
+    },
     {
       "id": "template/install-new-template-host",
       "title": "从绿色模板首次安装",

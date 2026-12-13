@@ -736,6 +736,104 @@
         "role": "data",
         "roots": []
       }
+    },
+    {
+      "path": ".github/workflows/supreme_court.yml",
+      "owner": "host",
+      "surface": "judge-policy",
+      "cost": "unmeasured",
+      "edges": []
+    },
+    {
+      "path": ".gitignore",
+      "owner": "host",
+      "surface": "membership",
+      "cost": "unmeasured",
+      "edges": []
+    },
+    {
+      "path": "Omega.toml",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
+    },
+    {
+      "path": "packages/mm1_arith/add.omega",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
+    },
+    {
+      "path": "packages/mm2_fractran/transfer.omega",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
+    },
+    {
+      "path": "theorem_dag.json",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
+    },
+    {
+      "path": "tools/universe.py",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
+    },
+    {
+      "path": "tools/court.py",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
+    },
+    {
+      "path": "tools/test_court.py",
+      "owner": "science-tests",
+      "surface": "test",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
     }
   ],
   "project_edges": [
@@ -1008,12 +1106,59 @@
       "from": "project:rust-proof-policy-tests",
       "kind": "test-execution",
       "to": "test:rust-proof-policy-tests"
+    },
+    {
+      "from": "tool:science-universe",
+      "kind": "runtime-input",
+      "to": "project:science-universe"
+    },
+    {
+      "from": "environment:PATH",
+      "kind": "runtime-input",
+      "to": "project:science-universe"
+    },
+    {
+      "from": "environment:HOME",
+      "kind": "runtime-input",
+      "to": "project:science-universe"
+    },
+    {
+      "from": "project:science-universe",
+      "kind": "test-execution",
+      "to": "test:science-tests"
+    },
+    {
+      "from": "tool:science-tests",
+      "kind": "runtime-input",
+      "to": "project:science-tests"
+    },
+    {
+      "from": "environment:PATH",
+      "kind": "runtime-input",
+      "to": "project:science-tests"
+    },
+    {
+      "from": "environment:HOME",
+      "kind": "runtime-input",
+      "to": "project:science-tests"
+    },
+    {
+      "from": "project:science-tests",
+      "kind": "test-execution",
+      "to": "test:science-tests"
     }
   ],
   "execution_plans": {
     "test:rust-proof-policy-tests": {
       "operations": [
         "validate.rust-proofs"
+      ],
+      "timeout_seconds": 30,
+      "output_limit_bytes": 65536
+    },
+    "test:science-tests": {
+      "operations": [
+        "validate.court"
       ],
       "timeout_seconds": 30,
       "output_limit_bytes": 65536
@@ -1031,6 +1176,10 @@
   "test_costs": [
     {
       "test": "rust-proof-policy-tests",
+      "cost": "unmeasured"
+    },
+    {
+      "test": "science-tests",
       "cost": "unmeasured"
     }
   ]

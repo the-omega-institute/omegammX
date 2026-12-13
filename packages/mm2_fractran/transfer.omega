@@ -1,0 +1,15 @@
+module mm2::fractran;
+
+fn transfer(s: Reg[2], den: Reg[2], num: Reg[2]) -> (bool, Reg[2])
+    witness(s=[1,0],den=[1,0],num=[0,1])
+    requires forall i in 0..2 => s[i] <= 100 && num[i] <= 100
+    ensures result.0 == true ==> (forall i in 0..2 => s[i] >= den[i] && result.1[i] == (s[i] - den[i]) + num[i])
+    ensures result.0 == false ==> (exists i in 0..2 => s[i] < den[i]) && result.1 == s
+{
+    if s >= den {
+        let next = (s - den) + num;
+        return (true, next);
+    } else {
+        return (false, s);
+    }
+}

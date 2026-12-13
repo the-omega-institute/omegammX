@@ -4,7 +4,9 @@
   "owners": [
     "host",
     "host-registrations",
-    "rust-proof-policy-tests"
+    "rust-proof-policy-tests",
+    "science-universe",
+    "science-tests"
   ],
   "projects": [
     {
@@ -38,6 +40,43 @@
             "rust-contracts",
             ".chrono-harness/config.json"
           ]
+        }
+      }
+    },
+    {
+      "id": "science-universe",
+      "kind": "production",
+      "language": "python",
+      "manifest": "tools/universe.py",
+      "test_project": "science-tests",
+      "actions": {
+        "build": {
+          "operation": "build.universe",
+          "tool": "science-universe",
+          "argv": [
+            "build"
+          ]
+        },
+        "verify": {
+          "operation": "verify.universe",
+          "tool": "science-universe",
+          "argv": [
+            "verify"
+          ]
+        }
+      }
+    },
+    {
+      "id": "science-tests",
+      "kind": "test",
+      "language": "python",
+      "manifest": "tools/test_court.py",
+      "tests_for": "science-universe",
+      "actions": {
+        "execute": {
+          "operation": "validate.court",
+          "tool": "science-tests",
+          "argv": []
         }
       }
     }
