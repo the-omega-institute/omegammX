@@ -20,7 +20,7 @@
       ".chrono-harness/pr-reminders.sqlite3-wal",
       ".chrono-harness/pr-reminders.sqlite3-shm",
       "target_universe/",
-      "tools/__pycache__/"
+      "target/"
     ],
     "required_inputs": [
       ".chrono-harness/ci/check.json",

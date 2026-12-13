@@ -800,7 +800,7 @@
       ]
     },
     {
-      "path": "tools/universe.py",
+      "path": "Cargo.toml",
       "owner": "science-universe",
       "surface": "product",
       "cost": "unmeasured",
@@ -812,7 +812,7 @@
       ]
     },
     {
-      "path": "tools/court.py",
+      "path": "Cargo.lock",
       "owner": "science-universe",
       "surface": "product",
       "cost": "unmeasured",
@@ -824,7 +824,56 @@
       ]
     },
     {
-      "path": "tools/test_court.py",
+      "path": "src/main.rs",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        },
+        {
+          "kind": "runtime-input",
+          "to": "project:science-universe"
+        },
+        {
+          "kind": "test-execution",
+          "to": "test:rust-proof-policy-tests"
+        }
+      ]
+    },
+    {
+      "path": "src/decision.rs",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        },
+        {
+          "kind": "runtime-input",
+          "to": "project:science-universe"
+        },
+        {
+          "kind": "test-execution",
+          "to": "test:rust-proof-policy-tests"
+        }
+      ],
+      "verification": {
+        "role": "program",
+        "roots": [
+          {
+            "path": "src/decision.rs",
+            "operation": "verify.decision"
+          }
+        ]
+      }
+    },
+    {
+      "path": "tests/court.rs",
       "owner": "science-tests",
       "surface": "test",
       "cost": "unmeasured",
@@ -1108,7 +1157,7 @@
       "to": "test:rust-proof-policy-tests"
     },
     {
-      "from": "tool:science-universe",
+      "from": "tool:cargo",
       "kind": "runtime-input",
       "to": "project:science-universe"
     },
@@ -1128,7 +1177,7 @@
       "to": "test:science-tests"
     },
     {
-      "from": "tool:science-tests",
+      "from": "tool:cargo",
       "kind": "runtime-input",
       "to": "project:science-tests"
     },
@@ -1146,6 +1195,16 @@
       "from": "project:science-tests",
       "kind": "test-execution",
       "to": "test:science-tests"
+    },
+    {
+      "from": "tool:verus",
+      "kind": "runtime-input",
+      "to": "project:science-universe"
+    },
+    {
+      "from": "input:proof-verus-launcher",
+      "kind": "runtime-input",
+      "to": "project:science-universe"
     }
   ],
   "execution_plans": {
@@ -1158,10 +1217,11 @@
     },
     "test:science-tests": {
       "operations": [
+        "verify.decision",
         "validate.court"
       ],
-      "timeout_seconds": 30,
-      "output_limit_bytes": 65536
+      "timeout_seconds": 300,
+      "output_limit_bytes": 2097152
     }
   },
   "cost_models": {

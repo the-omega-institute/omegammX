@@ -1,0 +1,375 @@
+#![forbid(unsafe_code)]
+
+mod decision;
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    env, fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+const OUT: &str = "target_universe";
+
+#[derive(Deserialize)]
+struct Lock {
+    omegamm0: String,
+    omegalang: String,
+    mm0_rs: String,
+    mm0_c: String,
+    genesis_sha256: String,
+    packages: Vec<PathBuf>,
+    functions: Vec<String>,
+    guarded: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Report {
+    diff_test: u64,
+    functions: Vec<Coverage>,
+}
+
+#[derive(Deserialize)]
+struct Coverage {
+    name: String,
+    cases: u64,
+    nodes: u64,
+    obligations: u64,
+    active: u64,
+    fallback: u64,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Node {
+    pub signature: String,
+    pub uses: BTreeSet<String>,
+}
+
+pub type Dag = BTreeMap<String, Node>;
+
+// Run external tools with inherited diagnostics, stopping on the original failure.
+// verus-boundary 635bbfc0037476763b0ab0c9376ca4f86c0bdd4054ac3ca1a666c59b813dc408 Forward command status and inherited diagnostics
+fn run(cmd: &mut Command) -> Result<()> {
+    let status = cmd.status()?;
+    if !status.success() {
+        return Err(format!("{cmd:?}: {status}").into());
+    }
+    Ok(())
+}
+
+// verus-boundary b8e4600e791056d788b96a3a781e67346c0471388ff0f6949e78bd5cffa8ecda Fetch a pinned Git commit into an isolated source directory
+fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
+    if !decision::pinned(revision.as_bytes()) {
+        return Err(format!("{repo}: missing exact revision").into());
+    }
+    let repo_dir = work.join(repo);
+    run(Command::new("git").args(["init", "-q"]).arg(&repo_dir))?;
+    run(Command::new("git").current_dir(&repo_dir).args([
+        "fetch",
+        "--quiet",
+        "--depth=1",
+        &format!("https://github.com/{repo}.git"),
+        revision,
+    ]))?;
+    run(Command::new("git")
+        .current_dir(&repo_dir)
+        .args(["checkout", "--quiet", "--detach", revision]))?;
+    Ok(repo_dir)
+}
+
+// verus-boundary f6f0297064d3e317fdbf2bc175dab4a081742190ad12c5910242e63227dbda29 Run the compiler and Cargo then publish the artifact files
+fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
+    let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
+    let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
+    run(Command::new("cargo")
+        .current_dir(&lang)
+        .args(["build", "--locked", "--release"]))?;
+    run(Command::new("cargo")
+        .current_dir(&mm)
+        .env("CARGO_PROFILE_DEV_OPT_LEVEL", "0")
+        .args([
+            "build",
+            "--locked",
+            "--no-default-features",
+            "--bin",
+            "mm0-rs",
+        ]))?;
+    let packages = lock
+        .packages
+        .iter()
+        .map(fs::read_to_string)
+        .collect::<std::io::Result<Vec<_>>>()?;
+    fs::write(work.join("workspace.omega"), packages.join("\n"))?;
+    let path = env::join_paths(
+        std::iter::once(mm.join("target/debug")).chain(env::split_paths(
+            &env::var_os("PATH").ok_or("missing PATH")?,
+        )),
+    )?;
+    run(Command::new(lang.join("target/release/omegalang"))
+        .current_dir(work)
+        .env("PATH", path)
+        .args([
+            "build",
+            "--workspace",
+            "--diff-test=5000",
+            &format!("--genesis={}", genesis.display()),
+            "--out-dir=out",
+        ]))?;
+    let out = work.join("out");
+    let report = fs::read(out.join("report.json"))?;
+    check_report(&report, &lock.functions, &lock.guarded)?;
+    let cargo = out.join("cargo_ws");
+    fs::create_dir_all(cargo.join("src"))?;
+    fs::rename(out.join("impl.rs"), cargo.join("src/main.rs"))?;
+    fs::write(
+        cargo.join("Cargo.toml"),
+        "[package]\nname = \"omega_science\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )?;
+    run(Command::new("cargo")
+        .current_dir(&cargo)
+        .args(["check", "--offline", "--target-dir"])
+        .arg(work.join("compiled")))?;
+    let dest = Path::new(OUT);
+    fs::create_dir_all(dest.join("cargo_ws/src"))?;
+    for file in [
+        "cargo_ws/Cargo.toml",
+        "cargo_ws/Cargo.lock",
+        "cargo_ws/src/main.rs",
+        "report.json",
+    ] {
+        fs::copy(out.join(file), dest.join(file))?;
+    }
+    fs::copy(out.join("target.mm0"), dest.join("universe.mm0"))?;
+    fs::copy(out.join("proof.mmb"), dest.join("universe.mmb"))?;
+    Ok(())
+}
+
+// verus-boundary 09379e964f1fb59cb327c8f7ae73455739ad151ec6c6d94fa3d0299bcce65f0d Decode compiler JSON into per-function observations for decision::covered
+pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Result<()> {
+    let report: Report = serde_json::from_slice(bytes)?;
+    let mut names: BTreeSet<_> = expected.iter().collect();
+    if !decision::inventory(names.len(), expected.len()) {
+        return Err("invalid required functions".into());
+    }
+    for row in report.functions {
+        if !names.remove(&row.name)
+            || !decision::covered(
+                report.diff_test,
+                row.cases,
+                row.nodes,
+                row.obligations,
+                guarded.contains(&row.name),
+                row.active,
+                row.fallback,
+            )
+        {
+            return Err(format!("invalid differential coverage for {}", row.name).into());
+        }
+    }
+    if !names.is_empty() {
+        return Err(format!("missing {names:?}").into());
+    }
+    Ok(())
+}
+
+// The verifier never builds omegalang or runs files from the compiler artifact.
+// verus-boundary 8f9ec71ab264acb32fed16f24a61135d982160c3135ded5cdbab9c88ab827379 Launch L0 and the C verifier over the same files
+fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()> {
+    let dest = Path::new(OUT);
+    let spec = dest.join("universe.mm0");
+    let proof = dest.join("universe.mmb");
+    run(Command::new("cargo").current_dir(kernel).args([
+        "build",
+        "--release",
+        "--locked",
+        "-p",
+        "omegamm0-cli",
+    ]))?;
+    run(Command::new(kernel.join("target/release/omegamm0-cli"))
+        .args(["verify", "--genesis"])
+        .arg(genesis)
+        .arg("--target")
+        .arg(&spec)
+        .arg("--proof")
+        .arg(&proof)
+        .arg("--require-witness"))?;
+    let official = checkout(work, "digama0/mm0", &lock.mm0_c)?;
+    let verifier = work.join("mm0-c");
+    run(Command::new("gcc")
+        .arg("-O2")
+        .arg(official.join("mm0-c/main.c"))
+        .arg("-o")
+        .arg(&verifier))?;
+    run(Command::new(verifier)
+        .arg(proof)
+        .stdin(fs::File::open(spec)?))
+}
+
+// verus-boundary 6214ffc128de973f98a30a23cbbe9b608732504ce93c173a1d74c892d40794c6 Read variable-width little-endian operands with decision::next
+fn command(data: &[u8], cursor: &mut usize) -> Result<(u8, usize)> {
+    let tag = *data.get(*cursor).ok_or("truncated command")?;
+    let width = [0, 1, 2, 4][usize::from(tag >> 6)];
+    let end = decision::next(*cursor, 1 + width, data.len()).ok_or("truncated operand")?;
+    let mut word = [0; 4];
+    word[..width].copy_from_slice(&data[*cursor + 1..end]);
+    *cursor = end;
+    Ok((tag & 63, u32::from_le_bytes(word) as usize))
+}
+
+/// Read the MM0B v1 proof stream after both verifiers accept. Public names
+/// come from MM0, never the optional MMB debug index.
+// verus-boundary 3059aa954a7459c47f34236bb72be8c72fe6d77dd888000c8b2335d7684fdcbc Translate verified MMB proof references and MM0 declarations to JSON nodes
+pub fn archive(source: &str, data: &[u8]) -> Result<Dag> {
+    let text = source
+        .lines()
+        .map(|line| line.split("--").next().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut declarations = vec![];
+    for statement in text.split(';') {
+        let fields = statement.split_whitespace().collect::<Vec<_>>();
+        let kind = fields.first().copied();
+        if !decision::allowed(
+            kind == Some("axiom"),
+            kind == Some("theorem"),
+            statement.matches('$').count(),
+        ) {
+            return Err("zero-axiom profile requires conditional statements".into());
+        }
+        if kind == Some("theorem") {
+            let name = fields.get(1).ok_or("missing name")?.trim_end_matches(':');
+            declarations.push((name.to_owned(), format!("{};", fields.join(" "))));
+        }
+    }
+    if data.len() < 40 || !data.starts_with(b"MM0B\x01") {
+        return Err("invalid MM0B header".into());
+    }
+    let mut pos = u32::from_le_bytes(data[24..28].try_into()?) as usize;
+    let mut dag = Dag::new();
+    let mut refs: Vec<BTreeSet<String>> = vec![];
+    loop {
+        let mut cursor = pos;
+        let (kind, length) = command(data, &mut cursor)?;
+        if kind == 0 {
+            break;
+        }
+        pos = decision::next(pos, length, data.len()).ok_or("invalid statement length")?;
+        if cursor > pos {
+            return Err("invalid statement header".into());
+        }
+        match kind {
+            4 | 5 | 13 => continue,
+            6 | 14 => (),
+            _ => return Err("unsupported statement".into()),
+        }
+        let mut deps = BTreeSet::new();
+        loop {
+            let (op, id) = command(&data[..pos], &mut cursor)?;
+            if op == 0 {
+                break;
+            }
+            if matches!(op, 0x14 | 0x15) {
+                if !decision::reference(id, refs.len()) {
+                    return Err("forward reference".into());
+                }
+                deps.extend(refs[id].iter().cloned());
+            }
+        }
+        if cursor != pos {
+            return Err("extra proof bytes".into());
+        }
+        if kind == 14 {
+            refs.push(deps);
+            continue;
+        }
+        let (name, signature) = declarations.get(dag.len()).ok_or("extra proof")?.clone();
+        refs.push(BTreeSet::from([name.clone()]));
+        if dag
+            .insert(
+                name,
+                Node {
+                    signature,
+                    uses: deps,
+                },
+            )
+            .is_some()
+        {
+            return Err("duplicate name".into());
+        }
+    }
+    if !decision::inventory(dag.len(), declarations.len()) {
+        return Err("incomplete inventory".into());
+    }
+    Ok(dag)
+}
+
+// verus-boundary 501c5e66c2df99ed8b5b7857d0f0b3570c6fcbd107cdee843bb369ee92fd5508 Join two JSON inventories by name and forward matching signatures and exports to decision
+pub fn check_history(previous: &Dag, current: &Dag, functions: &[String]) -> Result<()> {
+    for (name, node) in previous {
+        if !decision::preserved(
+            &node.signature,
+            current.get(name).map(|n| n.signature.as_str()),
+        ) {
+            return Err(format!("historical theorem removed or changed: {name}").into());
+        }
+    }
+    for name in functions {
+        if !decision::paired(
+            current.contains_key(&format!("{name}_witness")),
+            current.contains_key(&format!("{name}_sound")),
+        ) {
+            return Err(format!("missing witness or result for {name}").into());
+        }
+    }
+    Ok(())
+}
+
+// verus-boundary ea2df50e5e00105793d505956678a08a2129a47f4c3f7d3e2548796ed4f4b3bd Read checked files and write the sorted inventory
+fn history(previous: &str, lock: &Lock) -> Result<()> {
+    let dest = Path::new(OUT);
+    let dag = archive(
+        &fs::read_to_string(dest.join("universe.mm0"))?,
+        &fs::read(dest.join("universe.mmb"))?,
+    )?;
+    let old: Dag = serde_json::from_slice(&fs::read(previous)?)?;
+    check_history(&old, &dag, &lock.functions)?;
+    let bytes = format!("{}\n", serde_json::to_string_pretty(&dag)?);
+    fs::write(dest.join("theorem_dag.json"), &bytes)?;
+    if bytes != fs::read_to_string("theorem_dag.json")? {
+        return Err("review target_universe/theorem_dag.json".into());
+    }
+    println!(
+        "Validated {} public signatures and their dependencies",
+        dag.len()
+    );
+    Ok(())
+}
+
+// verus-boundary c1b4f4b4bfb3a585a34c23b98ccb9784b721d3b629c7a96c51cb654f726d3c8b Parse CLI options and the lock then dispatch build or verification
+fn main() -> Result<()> {
+    let args: Vec<_> = env::args().skip(1).collect();
+    let lock: Lock = toml::from_str(&fs::read_to_string("Omega.toml")?)?;
+    if let [cmd, previous] = args.as_slice()
+        && cmd == "history"
+    {
+        return history(previous, &lock);
+    }
+    if args.len() != 1 || !matches!(args[0].as_str(), "build" | "verify") {
+        return Err("usage: omega-science build | verify | history PREVIOUS.json".into());
+    }
+    let temp = tempfile::tempdir()?;
+    let work = temp.path();
+    let kernel = checkout(work, "the-omega-institute/omegamm0", &lock.omegamm0)?;
+    let genesis = kernel.join("spec/genesis.mm0");
+    if format!("{:x}", Sha256::digest(fs::read(&genesis)?)) != lock.genesis_sha256 {
+        return Err("genesis digest mismatch".into());
+    }
+    if args[0] == "build" {
+        build(work, &lock, &genesis)
+    } else {
+        verify(work, &lock, &kernel, &genesis)
+    }
+}
