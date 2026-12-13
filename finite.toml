@@ -41,3 +41,15 @@ circuit_sha256 = "bc4982120b6f6d922b9dc32b9dfade91a0e6d27ea0b303c1fe238832d562ec
 source = "packages/mm1_arith/mediant.omega"
 source_sha256 = "0f01643931ad7dac586aac461c45cfc1d0fdbee2d256cead2b25b6b6aadd1322"
 inputs = [1, 3, 1, 2]
+
+[reflect_b8]
+circuit_sha256 = "a22edba752bbc78910dd9ae3a48b7e751ff649a5941cd3d47405d8348eaa0466"
+source = "packages/mm3_octarcon/reflect.omega"
+source_sha256 = "9da7ad3112cc1924b20aff456fe122d5d718be6afe107d945359ef4344a824b9"
+inputs = [3, 10]
+
+[reflect_b16]
+circuit_sha256 = "3747346458260e4927deb8cf31bedb1a648a32c194fd890e7cbb6328e82928a1"
+source = "packages/mm3_octarcon/reflect.omega"
+source_sha256 = "9da7ad3112cc1924b20aff456fe122d5d718be6afe107d945359ef4344a824b9"
+inputs = [3, 10]

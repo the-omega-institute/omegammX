@@ -1,0 +1,10 @@
+module mm3::octarcon;
+
+@instantiate(B = [8,16])
+fn<const B: usize> reflect(x: Nat[B], span: Nat[B]) -> Nat[B]
+    witness(x=3,span=10)
+    requires x <= span
+    ensures result == span - x
+{
+    return span - x;
+}
