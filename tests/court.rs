@@ -206,3 +206,59 @@ fn every_pair_replays_the_euclidean_algorithm() {
         }
     }
 }
+
+#[test]
+fn signed_actions_preserve_neighbor_arcs_and_are_closed() {
+    use court::decision::{arc, bounds, read_axis};
+    let mut actions = std::collections::BTreeSet::new();
+    for [a, b, c] in [
+        [1, 2, 3],
+        [1, 3, 2],
+        [2, 1, 3],
+        [2, 3, 1],
+        [3, 1, 2],
+        [3, 2, 1],
+    ] {
+        for sx in [-1, 1] {
+            for sy in [-1, 1] {
+                for sz in [-1, 1] {
+                    let action = [a * sx, b * sy, c * sz];
+                    assert!(actions.insert(action));
+                    assert_eq!(arc(action, 4), Some((3, 4)));
+                    for v in action {
+                        assert_eq!(read_axis(v).unwrap().0, 1);
+                    }
+                    assert_eq!(bounds(action, 3), bounds(action, 4));
+                }
+            }
+        }
+    }
+    assert_eq!(actions.len(), 48);
+    for a in &actions {
+        for b in &actions {
+            let composed = b.map(|v| v.signum() * a[v.unsigned_abs() as usize - 1]);
+            assert!(actions.contains(&composed));
+        }
+    }
+    for bad in [[0, 1, 2], [-1, 1, 2], [1, 2, 4], [i8::MIN, 1, 2]] {
+        assert_eq!(arc(bad, 4), None);
+        assert_eq!(bounds(bad, 3), None);
+    }
+    assert_eq!(arc([1, 2, 3], 0), None);
+}
+
+#[test]
+fn synchronized_observations_match_the_two_certified_witnesses() {
+    use court::decision::{bounds, row};
+    let mirror = [2, 1, 3];
+    assert_ne!(bounds(mirror, 0), bounds(mirror, 1));
+    assert_eq!(bounds(mirror, 3), Some([(0, 2), (-2, 0), (0, 0), (0, 0)]));
+    assert_eq!(bounds(mirror, 3), bounds(mirror, 4));
+    assert_eq!(bounds(mirror, 5), None);
+    assert_eq!(row((1, 3), (2, 1), (-1, 2)), (0, 0));
+    let mut dag: Dag = serde_json::from_str(include_str!("../theorem_dag.json")).unwrap();
+    court::projection(&dag).unwrap();
+    let wrong = dag["arc3_sound"].signature.clone();
+    dag.get_mut("clock_gap_sound").unwrap().signature = wrong;
+    assert!(court::projection(&dag).is_err());
+}

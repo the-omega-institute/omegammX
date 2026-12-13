@@ -60,8 +60,22 @@ total exponent count at most 10,000. Encoding is a separate Rust boundary.
 Checkpoint replay can run for 10,000 steps. A single certificate must fit
 the kernel's 4,096 declaration slots including genesis.
 
-## Remaining scope
+## Geometry and finite observations
 
-[Arithmetic](https://github.com/the-omega-institute/omegammX/issues/2) tracks rational bounds, continued fractions and valuations. [Geometry and observers](https://github.com/the-omega-institute/omegammX/issues/4) tracks signed grids, arcs, finite horizons and fixed points.
+The signed axis codes ±1, ±2 and ±3 denote the six unit directions of the
+rational grid with denominator 4. [Three unit edges](packages/mm3_octarcon/arc.omega)
+have length 3/4. The tests enumerate 48 signed permutations and all 2,304
+compositions. The mirror uses OmegaMath's [swapXY](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Geometry/OctantEdgeSum.lean).
+This example uses the nearest-neighbor graph metric.
+
+The observer implements one finite instance of
+[archiveSynchronizedEdge, row and paths](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Computability/ArchiveClockSignedTables.lean).
+The example assigns X, Y and Z clock costs 3, 1 and 2. Equal unit readings
+admit a transition. XYZ and YXZ give [signed differences](packages/mm4_observer/clock.omega)
++2, -2 and 0. Including the empty path at each vertex, the reachable intervals
+at horizon 3 are [0,2], [-2,0], [0,0], [0,0]. Updating every row at horizon
+4 gives the same table. The history gate binds eight concrete arithmetic
+conversions to this example. Enumeration, the signed table check and the
+two MM0 witness computations provide distinct evidence.
 
 [Verus](src/decision.rs) checks the runtime decisions for differential counts, revision pins, signature equality, required exports and byte ranges. [Rust](src/main.rs) handles file formats, joins, external commands and I/O. The proof assumes those observations are correct. Run `cargo test --locked` for concrete parser and comparison examples.

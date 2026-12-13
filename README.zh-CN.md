@@ -32,6 +32,10 @@ cargo run --locked --release -- history theorem_dag.json
 
 构建输出 `target_universe/discovery_trace.mm0`、同名 MM1、MMB 和 JSON 覆盖报告。独立任务重放检查点，重新生成规格和 MM1 操作数，核对策略摘要并交由两套内核验算。Verus 检查首匹配、前两槽之和递减和终态契约。格式编码由 Rust 负责。指数总和限于 10,000，支持重放 10,000 步的检查点。单份证书仍须满足内核含创世规格最多 4,096 条声明的限制。
 
-[后续算术](https://github.com/the-omega-institute/omegammX/issues/2)、[几何和有限观测](https://github.com/the-omega-institute/omegammX/issues/4) 分别跟踪。
+## 几何与有限观测
+
+有理格点分母取 4，±1、±2、±3 表示三个轴的六个单位方向。[三段单位路径](packages/mm3_octarcon/arc.omega) 的图距离长度为 3/4。测试枚举 48 个带符号的坐标变换和 2,304 个复合结果。镜像沿用 OmegaMath 的 [swapXY](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Geometry/OctantEdgeSum.lean)。
+
+有限观测采用 [archiveSynchronizedEdge、row 和 paths](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Computability/ArchiveClockSignedTables.lean) 的一个实例。样例将 X、Y、Z 轴成本分别取为 3、1、2，单位边读数相同才允许同步。XYZ 和 YXZ 的[成本差](packages/mm4_observer/clock.omega)为 +2、-2、0。计入每个顶点的空路径后，视域 3 的四行区间为 [0,2]、[-2,0]、[0,0]、[0,0]，视域 4 再次计算保持不变。历史验收将八条具体运算转换与样例绑定，枚举、行递推和条件转换各自提供不同证据。
 
 [Verus](src/decision.rs) 验证差分计数、提交号、签名相等、必需导出和字节边界等判断。[Rust](src/main.rs) 负责格式解析、数据关联、外部命令和输入输出。证明依赖这些观测正确。运行 `cargo test --locked` 检查解析和比较实例。

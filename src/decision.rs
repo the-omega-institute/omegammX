@@ -269,4 +269,115 @@ pub fn valuation(rows: &[u8], bits: u8, n: u16, d: u16, p: u16) -> (res: Option<
     }
     Some(factors(rows,n,p)? - factors(rows,d,p)?)
 }
+
+/// Signed axis codes +/-1, +/-2, +/-3 represent unit displacements on
+/// a common denominator grid. The sample clock charges X,Y,Z at 3,1,2.
+pub fn read_axis(axis: i8) -> (r: Option<(u8, i16)>)
+    ensures
+        r.is_some() == (-3 <= axis <= 3 && axis != 0),
+        r.is_some() ==> r.unwrap().0 == 1 && 1 <= r.unwrap().1 <= 3,
+        axis == 1 || axis == -1 ==> r == Some((1u8, 3i16)),
+        axis == 2 || axis == -2 ==> r == Some((1u8, 1i16)),
+        axis == 3 || axis == -3 ==> r == Some((1u8, 2i16)),
+{
+    match axis {
+        1 | -1 => Some((1,3)),
+        2 | -2 => Some((1,1)),
+        3 | -3 => Some((1,2)),
+        _ => None,
+    }
+}
+
+/// The whole image of the three positive basis vectors specifies an action.
+pub fn arc(axes: [i8; 3], denominator: u64) -> (r: Option<(u64,u64)>)
+    ensures r.is_some() ==> denominator > 0 && r.unwrap().0 == 3 && r.unwrap().1 == denominator,
+{
+    let x = read_axis(axes[0]);
+    let y = read_axis(axes[1]);
+    let z = read_axis(axes[2]);
+    if denominator == 0 || x.is_none() || y.is_none() || z.is_none() { return None; }
+    let a = x.unwrap();
+    let b = y.unwrap();
+    let c = z.unwrap();
+    if a.1 == b.1 || b.1 == c.1 || a.1 == c.1 { return None; }
+    Some((a.0 as u64 + b.0 as u64 + c.0 as u64, denominator))
+}
+
+/// A synchronized edge exists only when the readings agree. Include the
+/// empty prefix by adjoining 0 to the shifted interval.
+pub fn row(left: (u8,i16), right: (u8,i16), prev: (i16,i16)) -> (b: (i16,i16))
+    requires 1 <= left.1 <= 3, 1 <= right.1 <= 3, -100 <= prev.0 <= 0 <= prev.1 <= 100,
+    ensures
+        b.0 <= 0 <= b.1, prev.0 - 2 <= b.0, b.1 <= prev.1 + 2,
+        left.0 != right.0 ==> b == (0i16,0i16),
+        left.0 == right.0 ==> ({
+            let low = left.1 - right.1 + prev.0;
+            let high = left.1 - right.1 + prev.1;
+            &&& b.0 <= low && (b.0 == low || b.0 == 0)
+            &&& b.1 >= high && (b.1 == high || b.1 == 0)
+        }),
+{
+    if left.0 != right.0 { return (0,0); }
+    let w = left.1 - right.1;
+    let lo = w + prev.0;
+    let hi = w + prev.1;
+    (if lo < 0 { lo } else { 0 }, if hi > 0 { hi } else { 0 })
+}
+
+/// Three reachable nonterminal pairs followed by one terminal pair.
+pub fn bounds(other: [i8; 3], horizon: usize) -> (r: Option<[(i16,i16);4]>)
+    ensures r.is_some() ==> horizon <= 4 && r.unwrap()[3] == (0i16,0i16),
+{
+    if horizon > 4 || arc(other,4).is_none() { return None; }
+    let mut rows = [(0i16,0i16);4];
+    let mut k = 0;
+    while k < horizon
+        invariant k <= horizon <= 4,
+            rows[3] == (0i16,0i16),
+            forall |i:int| 0 <= i < 4 ==> -2*k <= #[trigger] rows[i].0 <= 0 <= rows[i].1 <= 2*k,
+        decreases horizon-k,
+    {
+        let mut next = [(0i16,0i16);4];
+        let mut i = 0usize;
+        while i < 3
+            invariant i <= 3, k < horizon <= 4,
+                next[3] == (0i16,0i16),
+                forall |j:int| 0 <= j < 4 ==> -2*k <= #[trigger] rows[j].0 <= 0 <= rows[j].1 <= 2*k,
+                forall |j:int| 0 <= j < i ==> -2*(k+1) <= #[trigger] next[j].0 <= 0 <= next[j].1 <= 2*(k+1),
+            decreases 3-i,
+        {
+            let a = read_axis((i+1) as i8);
+            let b = read_axis(other[i]);
+            if a.is_none() || b.is_none() { return None; }
+            next[i] = row(a.unwrap(),b.unwrap(),rows[i+1]);
+            i+=1;
+        }
+        rows = next;
+        k+=1;
+    }
+    Some(rows)
+}
+
+
+pub fn stable_mirror() -> (r: Option<(u64, i16)>)
+    ensures r.is_some() ==> r.unwrap().0 == 3 && r.unwrap().1 == 2,
+{
+    let mirror = [2i8,1,3];
+    let (n,d) = arc(mirror,4)?;
+    let a = bounds(mirror,3)?;
+    let b = bounds(mirror,4)?;
+    if n != 3 || d != 4 || a[0].0 != 0 || a[0].1 != 2 ||
+        a[1].0 != -2 || a[1].1 != 0 || a[2].0 != 0 || a[2].1 != 0 {
+        return None;
+    }
+    let mut i = 0usize;
+    while i < 4
+        invariant i <= 4, forall |j:int| 0 <= j < i ==> #[trigger] a[j] == b[j],
+        decreases 4-i,
+    {
+        if a[i].0 != b[i].0 || a[i].1 != b[i].1 {return None;}
+        i+=1;
+    }
+    Some((n,a[0].1))
+}
 }
