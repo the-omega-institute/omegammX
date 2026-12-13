@@ -12,20 +12,24 @@
 
 ## 本地复核
 
-内核采用零公理。每条公开声明都以预期观测为前提，核对某个见证或轨迹步骤的定义展开。`_sound` 只覆盖该实例。程序的静态检查和差分样本是独立证据，不能推出所有输入下的全称定理。
+内核采用零公理。每条公开 MM0 声明都以预期观测为前提，核对某个见证或轨迹步骤的定义展开。`_sound` 只覆盖该实例。程序的静态检查和差分样本是独立证据，不能推出所有输入下的全称定理。
+
+六个公开函数还在 `target_universe/finite/` 中各生成一份 `.ocirc` 电路、`.witness` 见证和 `.lrat` 证明。L0 求值确认至少有一个输入满足前提，再验证该电路的前提与违规输出无法同时成立。结论覆盖电路编码的全部有限输入。源码翻译和机器码与电路的一致性仍需结合审查、Verus 和差分测试判断。
+
+[finite.toml](finite.toml) 按函数固定整个包文件和电路的 SHA-256 摘要，并按声明顺序展开寄存器中的输入。每个输入字占八个小端字节。隔离作业从基线提交取历史清单，禁止修改或删除已有记录。首次迁移时核对清单整体摘要。此后新增函数要用独立源文件，核对前提、违规输出和见证后再追加记录。同一电路允许换用另一份有效的 LRAT 推导。独立作业通过 `omegamm0-cli finite` 验证全部六组证书，无需安装 omegalang 或求解器。
 
 Linux 环境需安装 Git、支持 Rust 2024 的工具链及 GCC，并能访问 GitHub 和 Cargo。进入仓库根目录执行以下命令。
 
 ```sh
 sh .chrono-harness/ci/bootstrap.sh
 cargo run --locked --release -- build
-cargo run --locked --release -- verify
+cargo run --locked --release -- verify finite.toml
 cargo run --locked --release -- history theorem_dag.json
 ```
 
-[Omega.toml](Omega.toml) 锁定开发候选版本，正式冻结由内核维护者决定。采用结果前需独立核对认可的创世文件摘要。
+本地复现使用当前检出的清单。验收新改动时，将已验收的旧清单路径传给 `verify`。[Omega.toml](Omega.toml) 锁定开发候选版本，正式冻结由内核维护者决定。采用结果前需独立核对认可的创世文件摘要。
 
-[验收工作流](.github/workflows/supreme_court.yml) 依清单顺序合并源码，执行每个函数 5000 组差分，并编译导出的 `target_universe/cargo_ws/`。干净作业接收规格、证书、轨迹记录、`axis_cost.bin` 和 `rat_step.bin`，从固定源码构建内核与官方 C 校验器，对两组文件执行含见证的内核校验和独立证明校验。
+[验收工作流](.github/workflows/supreme_court.yml) 依清单顺序合并源码，执行每个函数 5000 组差分，并编译导出的 `target_universe/cargo_ws/`。干净作业接收规格、证书、六组电路文件、轨迹记录、`axis_cost.bin` 和 `rat_step.bin`，从固定源码构建内核与官方 C 校验器，对两组文件执行含见证的内核校验和独立证明校验。
 
 构建阶段对生成的 Rust 库执行 Verus 契约验证。命令行和外部 Rust 程序可以调用同一份库。将 `target_universe/cargo_ws/` 添加为名为 `omega_science` 的路径依赖后，即可在满足 `src/lib.rs` 前置条件时调用算子。
 

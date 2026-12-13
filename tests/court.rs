@@ -6,6 +6,60 @@ use court::{Dag, archive, check_history, check_report};
 use serde_json::json;
 
 #[test]
+fn finite_pins_reject_another_valid_witness_or_vacuous_circuit() {
+    use court::finite::{Pin, bind};
+    use sha2::{Digest, Sha256};
+    // Input bit 0 must be set. Wire 67 computes NAND(bit0,bit0).
+    let circuit = *b"OC01\x40\0\x01\0\x03\0\x43\0\x03\0\x03\0";
+    let pin: Pin = toml::from_str(&format!(
+        r#"
+        source="example.omega"
+        source_sha256="unused"
+        inputs=[1]
+        circuit_sha256="{:x}"
+    "#,
+        Sha256::digest(circuit)
+    ))
+    .unwrap();
+    let one = 1u64.to_le_bytes();
+    bind(&pin, &circuit, &one).unwrap();
+    assert!(bind(&pin, &circuit, &3u64.to_le_bytes()).is_err());
+    assert!(bind(&pin, &circuit, &1u64.to_be_bytes()).is_err());
+    assert!(bind(&pin, &circuit, &one[..7]).is_err());
+    for n in 0..circuit.len() {
+        assert!(bind(&pin, &circuit[..n], &one).is_err());
+    }
+    let mut changed = circuit;
+    changed[10] = 1; // replace the bad output with constant false
+    assert!(bind(&pin, &changed, &one).is_err());
+    for width in [0, 63, 65, 128] {
+        assert!(!court::decision::bound_witness(width, &one, &one));
+    }
+}
+
+#[test]
+fn previous_pins_admit_only_additions() {
+    use court::finite::{Pins, history};
+    let text = include_str!("../finite.toml");
+    let old: Pins = toml::from_str(text).unwrap();
+    let mut new: Pins = toml::from_str(text).unwrap();
+    let first = new.remove("add").unwrap();
+    assert!(history(&old, &new).is_err());
+    history(&new, &old).unwrap();
+    new.insert("add".into(), first);
+    history(&old, &new).unwrap();
+    for (source, replacement) in [
+        ("inputs = [1, 2]", "inputs = [1, 3]"),
+        ("source_sha256 = \"", "source_sha256 = \"0"),
+        ("circuit_sha256 = \"", "circuit_sha256 = \"0"),
+        ("add.omega", "alternate.omega"),
+    ] {
+        let changed: Pins = toml::from_str(&text.replacen(source, replacement, 1)).unwrap();
+        assert!(history(&old, &changed).is_err());
+    }
+}
+
+#[test]
 fn extensions_keep_signatures() {
     let old: Dag = serde_json::from_str(include_str!("../theorem_dag.json")).unwrap();
     let mut new: Dag = serde_json::from_str(include_str!("../theorem_dag.json")).unwrap();

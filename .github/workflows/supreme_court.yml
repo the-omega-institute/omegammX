@@ -26,6 +26,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
           path: |
+            target_universe/finite/
             target_universe/universe.mm0
             target_universe/universe.mmb
             target_universe/discovery_trace.mm0
@@ -57,8 +58,18 @@ jobs:
         with:
           name: closed-proof
           path: target_universe
-      - name: Check witnesses and verify the same proof with the independent C kernel
-        run: cargo run --locked --release -- verify
+      - name: Verify pinned circuits, witnesses, LRAT and both MM0 certificates
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE" == 381156bea438a3463d20658e5749038527c94882 ]]; then
+            # Only this pre-migration commit lacks the six reviewed pins.
+            printf '%s  finite.toml\n' daadfd059be74e69adf8c3ff0ac48035dc809978815c7a2d8c79120657c9e5b9 | sha256sum -c -
+            cp finite.toml "$RUNNER_TEMP/prior.toml"
+          else
+            git show "$BASE:finite.toml" > "$RUNNER_TEMP/prior.toml"
+          fi
+          cargo run --locked --release -- verify "$RUNNER_TEMP/prior.toml"
       - name: Preserve old signatures and check every new theorem
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

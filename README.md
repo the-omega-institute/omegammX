@@ -23,7 +23,11 @@ conversions recorded by the compiler.
 
 ## Reproduce a result
 
-The kernel has zero axioms. Each public statement is a conditional conversion for a concrete witness or trace step. Its expected observation is a hypothesis. The `_sound` label covers that instance only. The static checks and sampled runs supply separate evidence about the program. They do not establish a theorem for all inputs.
+The kernel has zero axioms. Each public MM0 statement is a conditional conversion for a concrete witness or trace step. Its expected observation is a hypothesis. The `_sound` label covers that instance only. The static checks and sampled runs supply separate evidence about the program. They do not establish a theorem for all inputs.
+
+For all six public functions, the build adds `finite/<name>.ocirc`, `.witness` and `.lrat` under `target_universe`. L0 evaluates the witness to establish that the filter accepts at least one input. It then checks that no bit assignment can satisfy both the filter and the violation output of the pinned NAND circuit. This covers the encoded finite domain. Source translation and the connection to machine code still depend on review, Verus and differential checks.
+
+[finite.toml](finite.toml) binds each package file and circuit by SHA-256 and fixes the witness words in declaration order, flattened across register lanes. Each word occupies eight little-endian bytes. The isolated job compares these pins with the base commit, rejects changed or deleted records and sends all six triples to `omegamm0-cli finite` without installing omegalang or a solver. For the initial migration only, CI checks the digest of the entire pin file against the reviewed value. Add a new function in a new source file to preserve the existing byte commitments. Pin its circuit after reviewing its filter, violation output and witness against that source. A different LRAT derivation is allowed for the same circuit.
 
 Start at the repository root on Linux with Git, a Rust 2024 toolchain, GCC, and network access to GitHub and Cargo. [Omega.toml](Omega.toml) pins candidate revisions. The maintainer of [omegamm0](https://github.com/the-omega-institute/omegamm0) controls the genesis freeze. Compare the digest against an independently approved copy before relying on the result.
 
@@ -32,14 +36,14 @@ The build uses the registered Verus toolchain. On a fresh checkout use the same 
 ```sh
 sh .chrono-harness/ci/bootstrap.sh
 cargo run --locked --release -- build
-cargo run --locked --release -- verify
+cargo run --locked --release -- verify finite.toml
 cargo run --locked --release -- history theorem_dag.json
 ```
 
-The [workflow](.github/workflows/supreme_court.yml) separates production and verification.
+Local reproduction uses the checked-out pins. To check a proposed change, pass the previous accepted copy of `finite.toml` to `verify` instead. The [workflow](.github/workflows/supreme_court.yml) separates production and verification.
 
-1. The build reads packages in manifest order, joins them as `workspace.omega` and runs `omegalang build --workspace --emit-module --diff-test=5000`. It verifies the generated library with Verus and links the command-line driver to that library. Differential testing samples the executable behavior.
-2. A fresh runner receives the specification, proof, replay records, `axis_cost.bin` and `rat_step.bin`. It builds the pinned L0 verifier, checks the genesis digest, and requires a witness for each exported instance. It never invokes the generator.
+1. The build reads packages in manifest order, joins them as `workspace.omega` and runs `omegalang build --workspace --emit-module --finite --diff-test=5000`. It verifies the generated library with Verus and links the command-line driver to that library. Differential testing samples the executable behavior.
+2. A fresh runner receives the specification, proof, finite triples, replay records, `axis_cost.bin` and `rat_step.bin`. It builds the pinned L0 verifier, checks the genesis digest, and requires a witness for each exported instance. It never invokes the generator.
 3. The same runner builds official `mm0-c` directly from its pinned C sources and checks the same two pairs. Both tools must accept.
 4. The history check reconstructs signatures from the checked specification and edges from MMB theorem references, following local proof helpers. It rejects deletion or changes of previous signatures, including renamed variables. Only whitespace runs and line comments are normalized. Dependencies may change when a proof is replaced. The checked-in [inventory](theorem_dag.json) must equal the regenerated one.
 
