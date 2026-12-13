@@ -19,7 +19,7 @@ dependabot_updates:
     package-ecosystem: github-actions
     schedule:
         interval: daily
-dev_branch: "main"
+dev_branch: "dev"
 features:
 - cache
 - ci

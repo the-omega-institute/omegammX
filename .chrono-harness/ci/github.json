@@ -38,7 +38,7 @@
   },
   "units": {
     "rust-proof-policy": {
-      "name": "Registered Rust project policy",
+      "name": "Check theorem history logic and Rust project policy",
       "runs_on": "ubuntu-24.04",
       "timeout_minutes": 45,
       "bootstrap": [

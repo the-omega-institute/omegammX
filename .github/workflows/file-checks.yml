@@ -72,7 +72,7 @@ jobs:
   unit_rust-proof-policy:
     outputs:
       production: ${{ steps.production.outputs.production }}
-    name: "Registered Rust project policy"
+    name: "Check theorem history logic and Rust project policy"
     needs: detect
     if: ${{ needs.detect.outputs.unit_rust-proof-policy == 'true' }}
     runs-on: "ubuntu-24.04"
