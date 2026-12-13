@@ -10,7 +10,8 @@
         "每个函数执行 5000 组差分，核对具体加法和守卫分数转移的见证。",
         "隔离作业用 L0 和官方 C 校验器核验相同文件。",
         "更新公开定理图，拒绝删除或改变历史签名。",
-        "每个公开函数提供 OC01 电路、输入见证和 LRAT。按基线保护源码摘要、电路摘要和输入，隔离验证全部证明。"
+        "每个公开函数提供 OC01 电路、输入见证和 LRAT。按基线保护源码摘要、电路摘要和输入，隔离验证全部证明。",
+        "用固定三槽电路单独计算全部有序规则尝试，核对输入、返回值和两次停机失败。"
       ],
       "requires": [
         "omegamm0/genesis",
@@ -18,7 +19,8 @@
       ],
       "evidence": [
         "https://github.com/the-omega-institute/omegammX/issues/1",
-        "https://github.com/the-omega-institute/omegammX/issues/18"
+        "https://github.com/the-omega-institute/omegammX/issues/18",
+        "https://github.com/the-omega-institute/omegammX/issues/20"
       ]
     },
     {

@@ -89,6 +89,18 @@ total exponent count at most 10,000. Encoding is a separate Rust boundary.
 Checkpoint replay can run for 10,000 steps. A single certificate must fit
 the kernel's 4,096 declaration slots including genesis.
 
+The same trace now includes `discovery_trace.ocirc`, `.witness` and `.lrat`.
+All 18 attempted fractions use one three-register circuit. The build compares
+all circuit bytes before retaining one proof and the first input. The isolated
+job checks both SHA-256 values in `Omega.toml`. One covers the circuit, the
+other the compact JSON output fields `active`, `result`, `fallback` in that
+order. L0 verifies the proof and initial witness. Starting from the checkpoint,
+the job evaluates every attempt, taking the next input from its own outputs
+and comparing it with the recorded witness. It requires the two failed halt
+guards. Both this run and the native run must match the checkpoint replay.
+Verus covers NAND evaluation, prior-wire references and comparison of decoded
+rows. The pin selection, decoding and wire-to-register mapping remain trusted.
+
 ## Geometry and finite observations
 
 The signed axis codes ±1, ±2 and ±3 denote the six unit directions of the

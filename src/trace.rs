@@ -1,10 +1,30 @@
 //! The verifier reconstructs the ordered schedule and the exact operand
 //! stream independently of the compiler. Both sides read only the checkpoints.
 use super::{Result, decision};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fmt::Write;
 
 use decision::Observation;
+
+#[derive(Deserialize, Serialize)]
+struct Outputs {
+    active: u16,
+    result: [Vec<u16>; 3],
+    fallback: [Vec<u16>; 3],
+}
+
+#[derive(Deserialize)]
+struct Attempt {
+    name: String,
+    witness: [u64; 9],
+    finite: Outputs,
+}
+
+#[derive(Deserialize)]
+struct Attempts {
+    functions: Vec<Attempt>,
+}
 
 pub struct Trace {
     initial: [u64; 3],
@@ -92,6 +112,108 @@ impl Trace {
     pub fn check_native(&self, rows: &[Observation]) -> Result<()> {
         if !decision::same_run(&self.expected, rows) {
             return Err("native rule or state differs from checkpoint replay".into());
+        }
+        Ok(())
+    }
+
+    /// Drive the reviewed circuit from its own previous output. Reported
+    /// witnesses are observations to check, never the source of the state.
+    // verus-boundary 005583558d53c3bee78b3b623f054da73e45dd246c0325c0c407570758f232a4 Decode and authenticate OC01, JSON fields and wire indices for append_gates and same_run
+    pub fn recompute(
+        &self,
+        circuit: &[u8],
+        witness: &[u8],
+        report: &[u8],
+        pins: [&str; 2],
+    ) -> Result<()> {
+        let digest = format!("{:x}", Sha256::digest(circuit));
+        if !decision::preserved(pins[0], Some(&digest))
+            || circuit.len() < 12
+            || &circuit[..4] != b"OC01"
+        {
+            return Err("unreviewed trace circuit".into());
+        }
+        let word = |p: &[u8]| usize::from(u16::from_le_bytes([p[0], p[1]]));
+        if word(&circuit[4..]) != 576 || circuit.len() != 12 + 4 * word(&circuit[6..]) {
+            return Err("wrong trace circuit dimensions".into());
+        }
+        let gates = circuit[12..]
+            .chunks_exact(4)
+            .map(|p| (word(p), word(&p[2..])))
+            .collect::<Vec<_>>();
+        let report: Attempts = serde_json::from_slice(report)?;
+        if !decision::inventory(report.functions.len(), self.names.len()) {
+            return Err("missing or extra circuit attempts".into());
+        }
+        let mut state = self.initial;
+        let mut next = Some(0usize);
+        let mut rows = Vec::new();
+        for (name, record) in self.names.iter().zip(report.functions) {
+            let rule = next.ok_or("extra circuit attempt after halt")?;
+            let map = record.finite;
+            let hash = format!("{:x}", Sha256::digest(serde_json::to_vec(&map)?));
+            if !decision::preserved(pins[1], Some(&hash)) || record.name != *name {
+                return Err(format!("unreviewed outputs or wrong order at {name}").into());
+            }
+            let [x, y, z] = state;
+            let args = [
+                x,
+                y,
+                z,
+                u64::from(rule == 0),
+                u64::from(rule == 1),
+                0,
+                0,
+                0,
+                1,
+            ];
+            let bytes = args
+                .into_iter()
+                .flat_map(u64::to_le_bytes)
+                .collect::<Vec<_>>();
+            if record.witness != args
+                || (rows.is_empty() && !decision::bound_witness(576, &bytes, witness))
+            {
+                return Err(format!("incorrect input at {name}").into());
+            }
+            let mut w = vec![false, false, true];
+            for byte in bytes {
+                w.extend((0..8).map(|i| byte & (1 << i) != 0));
+            }
+            if !decision::append_gates(&mut w, &gates)
+                || w.get(word(&circuit[8..])) != Some(&true)
+                || w.get(word(&circuit[10..])) != Some(&false)
+            {
+                return Err(format!("invalid trace circuit evaluation at {name}").into());
+            }
+            let bit = |n: u16| {
+                w.get(usize::from(n))
+                    .copied()
+                    .filter(|_| n != 0)
+                    .ok_or("invalid trace output wire")
+            };
+            let hit = bit(map.active)?;
+            let lanes = if hit { map.result } else { map.fallback };
+            for (v, lane) in state.iter_mut().zip(lanes) {
+                if lane.len() != 64 {
+                    return Err("invalid trace lane width".into());
+                }
+                *v = 0;
+                for (i, index) in lane.into_iter().enumerate() {
+                    *v |= u64::from(bit(index)?) << i;
+                }
+            }
+            rows.push((rule, hit, state));
+            next = if hit {
+                Some(0)
+            } else if rule == 0 {
+                Some(1)
+            } else {
+                None
+            };
+        }
+        if next.is_some() || !decision::same_run(&self.expected, &rows) {
+            return Err("circuit differs from ordered checkpoint replay".into());
         }
         Ok(())
     }

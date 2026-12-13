@@ -6,6 +6,94 @@ use court::{Dag, archive, check_history, check_report};
 use serde_json::json;
 
 #[test]
+fn nand_evaluation_rejects_reserved_and_future_wires() {
+    use court::decision::append_gates;
+    let mut w = vec![false, false, true];
+    assert!(append_gates(
+        &mut w,
+        &[(1, 1), (1, 2), (2, 1), (2, 2), (3, 6)]
+    ));
+    assert_eq!(w, [false, false, true, true, true, true, false, true]);
+    for bad in [(1, 0), (0, 2), (3, 1), (2, 4)] {
+        assert!(!append_gates(&mut vec![false, false, true], &[bad]));
+    }
+}
+
+#[test]
+fn circuit_replay_drives_the_next_attempt_and_both_halt_guards() {
+    use court::trace::Trace;
+    use sha2::{Digest, Sha256};
+    let trace = Trace::from_checkpoints(&[[0, 1, 0, 0], [1, 0, 0, 1]]).unwrap();
+    let circuit = *b"OC01\x40\x02\x02\0\x02\0\x01\0\x03\0\x03\0\x43\x02\x43\x02";
+    // Wire 580 twice negates the low bit of the first register.
+    let zero = [1u16; 64];
+    let mut one = zero;
+    one[0] = 2;
+    let result = [&zero[..], &zero[..], &one[..]];
+    let fallback: [Vec<u16>; 3] =
+        std::array::from_fn(|i| (0..64).map(|j| 3 + 64 * i as u16 + j).collect());
+    let map = json!({"active":580,"result":result,"fallback":fallback});
+    let args = [1u64, 0, 0, 1, 0, 0, 0, 0, 1];
+    let w = args
+        .into_iter()
+        .flat_map(u64::to_le_bytes)
+        .collect::<Vec<_>>();
+    let rows = json!({"functions":[
+        {"name":"step0_rule0","witness":args,"finite":map},
+        {"name":"step1_rule0","witness":[0,0,1,1,0,0,0,0,1],"finite":map},
+        {"name":"step1_rule1","witness":[0,0,1,0,1,0,0,0,1],"finite":map}
+    ]});
+    let digest = format!("{:x}", Sha256::digest(circuit));
+    let wires = format!(
+        "{:x}",
+        Sha256::digest(serde_json::to_vec(&(580, result, &fallback)).unwrap())
+    );
+    let check = |c: &[u8], input: &[u8], rows: &serde_json::Value, outputs: &str| {
+        trace.recompute(
+            c,
+            input,
+            &serde_json::to_vec(rows).unwrap(),
+            [&digest, outputs],
+        )
+    };
+    let wire_hash = |active: u16| {
+        let ordered = format!(
+            r#"{{"active":{active},"result":{},"fallback":{}}}"#,
+            json!(result),
+            json!(fallback)
+        );
+        format!("{:x}", Sha256::digest(ordered))
+    };
+    let hash = wire_hash(580);
+    check(&circuit, &w, &rows, &hash).unwrap();
+    assert!(check(&circuit, &w, &rows, &wires).is_err());
+    let mut changed = circuit;
+    changed[12] = 1;
+    assert!(check(&changed, &w, &rows, &hash).is_err());
+    assert!(check(&circuit, &[0; 72], &rows, &hash).is_err());
+    for item in [
+        "/functions/0/finite/active",
+        "/functions/1/witness/0",
+        "/functions/2/witness/4",
+    ] {
+        let mut edited = rows.clone();
+        *edited.pointer_mut(item).unwrap() = json!(2);
+        assert!(check(&circuit, &w, &edited, &hash).is_err());
+    }
+    let mut altered = rows.clone();
+    for row in altered["functions"].as_array_mut().unwrap() {
+        row["finite"]["active"] = json!(2);
+    }
+    assert!(check(&circuit, &w, &altered, &wire_hash(2)).is_err());
+    let mut reordered = rows.clone();
+    reordered["functions"].as_array_mut().unwrap().swap(1, 2);
+    assert!(check(&circuit, &w, &reordered, &hash).is_err());
+    let mut partial = rows;
+    partial["functions"].as_array_mut().unwrap().pop();
+    assert!(check(&circuit, &w, &partial, &hash).is_err());
+}
+
+#[test]
 fn finite_pins_reject_another_valid_witness_or_vacuous_circuit() {
     use court::finite::{Pin, bind};
     use sha2::{Digest, Sha256};

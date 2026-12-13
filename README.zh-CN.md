@@ -48,6 +48,8 @@ assert_eq!(omega_rat_step([12, 8]), (true, [4]));
 
 构建输出 `target_universe/discovery_trace.mm0`、同名 MM1、MMB 和 JSON 覆盖报告。独立任务重放检查点，重新生成规格和 MM1 操作数，核对策略摘要并交由两套内核验算。Verus 检查首匹配、前两槽之和递减和终态契约。格式编码由 Rust 负责。指数总和限于 10,000，支持重放 10,000 步的检查点。单份证书仍须满足内核含创世规格最多 4,096 条声明的限制。
 
+另有 `discovery_trace.ocirc`、`.witness`、`.lrat`。18 次尝试共用一份三槽电路。构建核对所有电路内容一致后，保存一份证明和首个输入。隔离端核对 `Omega.toml` 中的电路摘要和按 `active`、`result`、`fallback` 顺序紧凑序列化的 JSON 输出线摘要。L0 验证证明和首个输入。隔离端从初态开始逐门求值，用输出决定下一次输入，再与记录的见证和独立重放比较，最后检查两次停机失败。Verus 验证与非门求值、引用顺序和各行结果比较。摘要选定、文件解码和线路到寄存器的映射仍需审查。
+
 ## 几何与有限观测
 
 有理格点分母取 4，±1、±2、±3 表示三个轴的六个单位方向。[三段单位路径](packages/mm3_octarcon/arc.omega) 的图距离长度为 3/4。测试枚举 48 个带符号的坐标变换和 2,304 个复合结果。镜像沿用 OmegaMath 的 [swapXY](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Geometry/OctantEdgeSum.lean)。

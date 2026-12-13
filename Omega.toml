@@ -1,6 +1,6 @@
 # Development candidates only. The L0 maintainer controls the release freeze.
 omegamm0 = "802b4d2d1d4bda752fca5f5b5b6dd2816af11c6d"
-omegalang = "8fb91aa1143e04bb9b9546a4841e86646c46b34f"
+omegalang = "ef0cf35c41cdb7df6da3530e87c34de9304a9575"
 genesis_sha256 = "b557b10b3fea4c2093cdf047bfd69127f3ec264f77ca9c9c9192e29fb3b9e825"
 mm0_rs = "741fc4ba9b64d1237a641372341aeff2987c45b3"
 mm0_c = "0d414c0bfdaaeb7fea571895127abc1fa5a3d956"
@@ -18,3 +18,5 @@ guarded = ["transfer", "rat_step"]
 # Ordered [5/2, 5/3]. Each checkpoint is [time, e2, e3, e5].
 checkpoints = [[0,4,6,0], [1,3,6,1], [4,0,6,4], [10,0,0,10]]
 tactic_sha256 = "74bd75e269d7a916abd2da10232474b7ec0de18bae6da8d4fdc675a5fce58fd0"
+trace_circuit_sha256 = "180bbecfa8098d3dae046dffaf88759938ea755cf54cfd288657c08e482f5d81"
+trace_outputs_sha256 = "953449d9b3144b41860b92999d62e6da1cfcdb63a54ef69ca3d6ab6d87712349"

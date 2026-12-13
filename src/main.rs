@@ -28,6 +28,8 @@ struct Lock {
     guarded: Vec<String>,
     checkpoints: Vec<[u64; 4]>,
     tactic_sha256: String,
+    trace_circuit_sha256: String,
+    trace_outputs_sha256: String,
 }
 
 #[derive(Deserialize)]
@@ -84,7 +86,7 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary 7cf3571a454ec209c557b185e24fdc4255533aab9566a91a716f26ed784a2d68 Run the compiler, Verus and Cargo and publish their artifacts
+// verus-boundary f9e55211cf6130bc73650c9922390af954ded324c6ab7a97aa7ffb89bf094263 Run the compiler, Verus and Cargo and publish their artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
@@ -175,11 +177,27 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
         .args([
             "build",
             "discovery.omega",
+            "--finite",
             "--diff-test=5000",
             &format!("--genesis={}", genesis.display()),
             "--out-dir=discovery",
         ]))?;
     let dir = work.join("discovery");
+    // All attempts use one three-register transfer, with different inputs.
+    let finite = dir.join("finite");
+    let first = trace.names.first().ok_or("empty trace")?;
+    let circuit = fs::read(finite.join(format!("{first}.ocirc")))?;
+    for name in &trace.names[1..] {
+        if fs::read(finite.join(format!("{name}.ocirc")))? != circuit {
+            return Err(format!("different transfer circuit for {name}").into());
+        }
+    }
+    for ext in ["ocirc", "witness", "lrat"] {
+        fs::copy(
+            finite.join(format!("{first}.{ext}")),
+            dest.join(format!("discovery_trace.{ext}")),
+        )?;
+    }
     check_report(
         &fs::read(dir.join("report.json"))?,
         &trace.names,
@@ -327,7 +345,7 @@ pub fn projection(dag: &Dag) -> Result<()> {
 }
 
 // The verifier never builds omegalang or runs files from the compiler artifact.
-// verus-boundary 14ce0d8a215605ec7bb94bae8169ef41f0a3079308397e2dbc9b00d75b9e6ba3 Read the arithmetic table and trace records and run both certificate readers
+// verus-boundary fd99551331c50c3641553477c5f6449a5b3f6420ef0c40b0cf3ca666135256b4 Read the arithmetic table and trace records and run both certificate readers
 fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path, prior: &str) -> Result<()> {
     let dest = Path::new(OUT);
     let trace = trace::Trace::from_checkpoints(&lock.checkpoints)?;
@@ -340,11 +358,8 @@ fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path, prior: &str) 
         &fs::read_to_string(dest.join("discovery_trace.mm1"))?,
         &lock.tactic_sha256,
     )?;
-    check_report(
-        &fs::read(dest.join("discovery_trace.json"))?,
-        &trace.names,
-        &trace.names,
-    )?;
+    let coverage = fs::read(dest.join("discovery_trace.json"))?;
+    check_report(&coverage, &trace.names, &trace.names)?;
     println!(
         "Replayed {} native rule attempts, including the halt",
         trace.names.len()
@@ -373,6 +388,25 @@ fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path, prior: &str) 
         &kernel.join("target/release/omegamm0-cli"),
         prior,
     )?;
+    let circuit = dest.join("discovery_trace.ocirc");
+    let witness = dest.join("discovery_trace.witness");
+    trace.recompute(
+        &fs::read(&circuit)?,
+        &fs::read(&witness)?,
+        &coverage,
+        [&lock.trace_circuit_sha256, &lock.trace_outputs_sha256],
+    )?;
+    run(Command::new(kernel.join("target/release/omegamm0-cli"))
+        .args(["finite", "--circuit"])
+        .arg(circuit)
+        .arg("--witness")
+        .arg(witness)
+        .arg("--lrat")
+        .arg(dest.join("discovery_trace.lrat")))?;
+    println!(
+        "Recomputed {} ordered attempts with the pinned transfer circuit, including both halt guards",
+        trace.names.len()
+    );
     let official = checkout(work, "digama0/mm0", &lock.mm0_c)?;
     let verifier = work.join("mm0-c");
     run(Command::new("gcc")

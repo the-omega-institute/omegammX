@@ -113,6 +113,43 @@ pub fn step(s: [u64; 3]) -> (out: Option<(usize, [u64; 3])>)
 /// Rule index, guard result and all three registers after the attempt.
 pub type Observation = (usize, bool, [u64; 3]);
 
+/// Wire zero is reserved. Each NAND may use only earlier wire numbers.
+pub fn append_gates(w: &mut Vec<bool>, g: &[(usize,usize)]) -> (ok:bool)
+    ensures ok ==> ({
+        let n = old(w).len();
+        let out = *final(w);
+        &&& out.len() == n + g.len()
+        &&& forall |i:int| 0 <= i < n ==> #[trigger] out[i] == old(w)[i]
+        &&& forall |j:int| 0 <= j < g.len() ==> ({
+            let (l,r) = #[trigger] g[j];
+            0 < l < n+j && 0 < r < n+j &&
+            out[n+j] == !(out[l as int] && out[r as int])
+        })
+    })
+{
+    let n = w.len();
+    if n > usize::MAX-g.len() {return false;}
+    let mut i = 0usize;
+    while i < g.len()
+        invariant
+            n == old(w).len(), i <= g.len(), w.len() == n+i,
+            forall |j:int| 0 <= j < n ==> w[j] == old(w)[j],
+            forall |j:int| 0 <= j < i ==> ({
+                let (l,r) = #[trigger] g[j];
+                0 < l < n+j && 0 < r < n+j &&
+                w[n+j] == !(w[l as int] && w[r as int])
+            }),
+        decreases g.len() - i,
+    {
+        let (l,r) = g[i];
+        if l==0 || r==0 || l>=w.len() || r>=w.len() {return false;}
+        let bit = !(w[l] && w[r]);
+        w.push(bit);
+        i += 1;
+    }
+    true
+}
+
 pub fn same_run(expected: &[Observation], actual: &[Observation]) -> (ok: bool)
     ensures ok == (expected.len() == actual.len() &&
         forall |j: int| 0 <= j < expected.len() ==> expected[j] == actual[j]),
