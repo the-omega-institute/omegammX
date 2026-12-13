@@ -537,6 +537,12 @@
       "owner": "science-universe",
       "kind": "proof-compiler-output",
       "tracked": false
+    },
+    {
+      "path": "tools/__pycache__/",
+      "owner": "science-universe",
+      "kind": "python-bytecode",
+      "tracked": false
     }
   ],
   "execution_units": {
