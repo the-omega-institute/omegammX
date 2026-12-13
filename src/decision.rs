@@ -147,4 +147,126 @@ pub fn replay(records: &[[u64; 4]]) -> (ok: bool)
         }
     }
 }
+// The certificate contains two bytes per input, in (dividend, divisor) order.
+pub fn valid_table(rows: &[u8]) -> (ok: bool)
+    ensures ok ==> rows.len() == 130560 &&
+        forall |i: int| 0 <= i < 65280 ==>
+            (if i / 255 >= i % 255 + 1 {
+                #[trigger] rows[2*i] == 1 && rows[2*i+1] + (i % 255 + 1) == i / 255
+            } else { rows[2*i] == 0 && rows[2*i+1] == i / 255 }),
+{
+    if rows.len() != 130560 { return false; }
+    let mut i: usize = 0;
+    while i < 65280
+        invariant i <= 65280, rows.len() == 130560,
+            forall |j: int| 0 <= j < i ==>
+                (if j / 255 >= j % 255 + 1 {
+                    #[trigger] rows[2*j] == 1 && rows[2*j+1] + (j % 255 + 1) == j / 255
+                } else { rows[2*j] == 0 && rows[2*j+1] == j / 255 }),
+        decreases 65280-i,
+    {
+        let x = i / 255;
+        let d = i % 255 + 1;
+        let take = rows[2*i];
+        let y = rows[2*i+1] as usize;
+        if x >= d {
+            if take != 1 || y + d != x { return false; }
+        } else if take != 0 || y != x { return false; }
+        i += 1;
+    }
+    true
+}
+
+pub fn divide(rows: &[u8], x: u16, d: u16) -> (res: Option<(u16,u16)>)
+    ensures res.is_some() ==> 0 < d <= 255 && x <= 255 &&
+        res.unwrap().0 * d + res.unwrap().1 == x &&
+        res.unwrap().1 < d && res.unwrap().0 <= x,
+{
+    if x > 255 || d == 0 || d > 255 || rows.len() != 130560 {return None;}
+    let mut r = x;
+    let mut q: u16 = 0;
+    loop
+        invariant
+            0 < d <= 255, x <= 255, rows.len() == 130560,
+            q + r <= x, q * d + r == x,
+        decreases r,
+    {
+        let i = 2 * (255 * (r as usize) + (d as usize) - 1);
+        let next = rows[i+1] as u16;
+        if r < d {
+            if rows[i] != 0 || next != r { return None; }
+            return Some((q,r));
+        }
+        if rows[i] != 1 || next + d != r { return None; }
+        assert((q+1)*d == q*d + d) by(nonlinear_arith);
+        q += 1;
+        r = next;
+    }
+}
+
+pub fn fits(bits: u8, n: u16, d: u16) -> (ok: bool)
+    ensures ok ==> 1 <= bits <= 8 && n <= 255 && 0 < d <= 255,
+{
+    let bound: u16 = match bits {
+        1 => 2, 2 => 4, 3 => 8, 4 => 16, 5 => 32, 6 => 64, 7 => 128, 8 => 256,
+        _ => return false,
+    };
+    n < bound && d > 0 && d < bound
+}
+
+/// Simple continued fraction of the unsigned magnitude n/d.
+pub fn fraction(rows: &[u8], bits: u8, n: u16, d: u16) -> (out: Option<Vec<u16>>)
+    ensures out.is_some() ==> 0 < out.unwrap().len() <= d && 0 < d <= 255 && n <= 255,
+{
+    if !fits(bits,n,d) { return None; }
+    let mut digits = Vec::new();
+    let mut a = n;
+    let mut b = d;
+    while b != 0
+        invariant a <= 255, d <= 255, b + digits.len() <= d, n <= 255, 0 < d,
+            b == 0 ==> 0 < digits.len(),
+        decreases b,
+    {
+        let (q,r) = divide(rows,a,b)?;
+        digits.push(q);
+        a = b;
+        b = r;
+    }
+    Some(digits)
+}
+
+fn factors(rows: &[u8], x: u16, p: u16) -> (res: Option<i16>)
+    ensures res.is_some() ==> 0 <= res.unwrap() <= x && 0 < x <= 255,
+{
+    if x == 0 || x > 255 || p < 2 || p > 255 {return None;}
+    let mut a = x;
+    let mut power: i16 = 0;
+    loop
+        invariant 0 < a <= x <= 255, 0 <= power, power + a <= x,
+        decreases a,
+    {
+        let (q,r) = divide(rows,a,p)?;
+        if r != 0 { return Some(power); }
+        if q == 0 || q >= a { return None; }
+        a = q;
+        power += 1;
+    }
+}
+
+/// v_p(0) is not finite and therefore has no result in this profile.
+pub fn valuation(rows: &[u8], bits: u8, n: u16, d: u16, p: u16) -> (res: Option<i16>)
+    ensures res.is_some() ==> 0 < n <= 255 && 0 < d <= 255 && 2 <= p <= 255 &&
+        -255 <= res.unwrap() <= 255,
+{
+    if !fits(bits,n,d) || p < 2 || p > 255 { return None; }
+    let mut k: u16 = 2;
+    while k < p
+        invariant 2 <= k <= p, p <= 255,
+        decreases p-k,
+    {
+        if p % k == 0 {return None;}
+        k += 1;
+    }
+    Some(factors(rows,n,p)? - factors(rows,d,p)?)
+}
 }

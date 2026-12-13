@@ -83,7 +83,7 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary ce3eef8c3ddc8b589a684ecb3dac064af87c38be60ad1bc31be01aa04db3eeda Run the compiler and Cargo then publish the artifact files
+// verus-boundary f7b56c86d38b661af5bc3c261625a9150e1c1e89fc8724cadf9771857177d843 Run the compiler and Cargo then publish the artifact files
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
@@ -133,10 +133,11 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     )?;
     run(Command::new("cargo")
         .current_dir(&cargo)
-        .args(["check", "--offline", "--target-dir"])
+        .args(["build", "--release", "--offline", "--target-dir"])
         .arg(work.join("compiled")))?;
     let dest = Path::new(OUT);
     fs::create_dir_all(dest.join("cargo_ws/src"))?;
+    write_table(work, &lock.functions, dest)?;
     for file in [
         "cargo_ws/Cargo.toml",
         "cargo_ws/Cargo.lock",
@@ -176,6 +177,45 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     Ok(())
 }
 
+// verus-boundary 6ffb7aad14cc3496e9e9064171f05634893518545501f8aa84a626d5fae35dd3 Stream finite input pairs to native Rust and decode its output for decision::valid_table
+fn write_table(work: &Path, names: &[String], dest: &Path) -> Result<()> {
+    use std::io::Write;
+    let id = names
+        .iter()
+        .position(|name| name == "rat_step")
+        .ok_or("missing rat_step")?;
+    let mut input = tempfile::tempfile_in(work)?;
+    {
+        let mut stream = std::io::BufWriter::new(&mut input);
+        for x in 0..=255 {
+            for d in 1..=255 {
+                writeln!(stream, "{id} {x} {d}")?;
+            }
+        }
+        stream.flush()?;
+    }
+    std::io::Seek::rewind(&mut input)?;
+    let output = Command::new(work.join("compiled/release/omega_science"))
+        .stdin(input)
+        .stderr(std::process::Stdio::inherit())
+        .output()?;
+    if !output.status.success() {
+        return Err(format!("rat_step exited {}", output.status).into());
+    }
+    let mut rows = Vec::with_capacity(130560);
+    for line in std::str::from_utf8(&output.stdout)?.lines() {
+        let (flag, result) = line.split_once(' ').ok_or("missing result")?;
+        rows.push(u8::from(flag.parse::<bool>()?));
+        let [digit]: [u8; 1] = serde_json::from_str(result)?;
+        rows.push(digit);
+    }
+    if !decision::valid_table(&rows) {
+        return Err("invalid rat_step output".into());
+    }
+    fs::write(dest.join("rat_step.bin"), rows)?;
+    Ok(())
+}
+
 // verus-boundary 09379e964f1fb59cb327c8f7ae73455739ad151ec6c6d94fa3d0299bcce65f0d Decode compiler JSON into per-function observations for decision::covered
 pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Result<()> {
     let report: Report = serde_json::from_slice(bytes)?;
@@ -205,7 +245,7 @@ pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Re
 }
 
 // The verifier never builds omegalang or runs files from the compiler artifact.
-// verus-boundary b99d6a916b9dcaf3260333ceebab99e618d225d607dbdc2e60a67e475de4d16e Launch L0 and the C verifier over the same files
+// verus-boundary e40b276cca9203cec2f4292da839f87a82129fd9e3d391fa1b0dc358582bc14a Read the arithmetic table and trace records and run both certificate readers
 fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()> {
     let dest = Path::new(OUT);
     let trace = trace::Trace::from_checkpoints(&lock.checkpoints)?;
@@ -224,6 +264,13 @@ fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()>
         "Replayed {} rule attempts, including the halt",
         trace.names.len()
     );
+    let rows = fs::read(dest.join("rat_step.bin"))?;
+    if !decision::valid_table(&rows) {
+        return Err("invalid rat_step table".into());
+    }
+    let digits = decision::fraction(&rows, 8, 12, 8).ok_or("failed continued fraction")?;
+    let power = decision::valuation(&rows, 8, 12, 8, 2).ok_or("failed valuation")?;
+    println!("Verified 65280 rat_step rows. 12/8 has digits {digits:?}, v2 = {power}");
     run(Command::new("cargo").current_dir(kernel).args([
         "build",
         "--release",
