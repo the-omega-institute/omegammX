@@ -32,6 +32,7 @@ jobs:
             target_universe/discovery_trace.mm1
             target_universe/discovery_trace.mmb
             target_universe/discovery_trace.json
+            target_universe/native_trace.json
             target_universe/rat_step.bin
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

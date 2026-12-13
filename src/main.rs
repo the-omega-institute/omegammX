@@ -9,7 +9,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     env, fs,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
 };
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -83,7 +83,7 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary 570cb90a091c4e91c295dd5043c4c8656ccbb84f09b233aa64417d69bacb091b Run the compiler, Verus and Cargo and publish their artifacts
+// verus-boundary 7d97ffd8640490bb508e4e31ad3144a7cc2001ca71fd26c8083034e15fc1983b Run the compiler, Verus and Cargo and publish their artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
@@ -182,6 +182,22 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
         &trace.names,
         &trace.names,
     )?;
+    let mut child = Command::new(dir.join("native"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let rows = trace.drive(
+        child.stdin.take().expect("piped native input"),
+        std::io::BufReader::new(child.stdout.take().expect("piped native output")),
+    );
+    // Join even when a response failed to parse. Both pipes are closed by drive.
+    let status = child.wait()?;
+    if !status.success() {
+        return Err(format!("native trace exited {status}").into());
+    }
+    let rows = rows?;
+    println!("Executed {} ordered native attempts", rows.len());
+    fs::write(dest.join("native_trace.json"), serde_json::to_vec(&rows)?)?;
     for (src, ext) in [
         ("target.mm0", "mm0"),
         ("proof.mm1", "mm1"),
@@ -284,10 +300,13 @@ pub fn projection(dag: &Dag) -> Result<()> {
 }
 
 // The verifier never builds omegalang or runs files from the compiler artifact.
-// verus-boundary e40b276cca9203cec2f4292da839f87a82129fd9e3d391fa1b0dc358582bc14a Read the arithmetic table and trace records and run both certificate readers
+// verus-boundary aa0d29255a0f74c4051bf5af78487e8ab5ca4f256c0e8d57640e8dd6f807e47c Read the arithmetic table and trace records and run both certificate readers
 fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()> {
     let dest = Path::new(OUT);
     let trace = trace::Trace::from_checkpoints(&lock.checkpoints)?;
+    let rows: Vec<decision::Observation> =
+        serde_json::from_slice(&fs::read(dest.join("native_trace.json"))?)?;
+    trace.check_native(&rows)?;
     trace.bind(
         &fs::read_to_string(genesis)?,
         &fs::read_to_string(dest.join("discovery_trace.mm0"))?,
@@ -300,7 +319,7 @@ fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()>
         &trace.names,
     )?;
     println!(
-        "Replayed {} rule attempts, including the halt",
+        "Replayed {} native rule attempts, including the halt",
         trace.names.len()
     );
     let rows = fs::read(dest.join("rat_step.bin"))?;
