@@ -61,6 +61,17 @@ assert_eq!(omega_rat_step([12, 8]), (true, [4]));
 
 ## 几何与有限观测
 
+[格点反射](packages/mm3_octarcon/reflect.omega) 将闭区间 `[0, span]` 上的格点 `x` 映到 `span - x`。两个实例共用源文件和见证 `[3, 10]`，各有独立的有限电路证书和 Rust 函数。8 位跨度最大为 255，16 位最大为 65,535。Rust 对两个输入字执行位宽检查并要求 `x <= span`。
+
+```rust
+use omega_science::{omega_reflect_b8, omega_reflect_b16};
+assert_eq!(omega_reflect_b8([3, 10]), (true, [7]));
+assert_eq!(omega_reflect_b8([7, 10]), (true, [3]));
+assert_eq!(omega_reflect_b16([3, 256]), (true, [253]));
+```
+
+电路核验单次反射。用原生库检查两次反射时，保持跨度不变，将前一次的输出坐标作为下一次的输入坐标。反射应交换端点，跨度为零时唯一的格点保持不变。
+
 有理格点分母取 4，±1、±2、±3 表示三个轴的六个单位方向。[三段单位路径](packages/mm3_octarcon/arc.omega) 的图距离长度为 3/4。测试枚举 48 个带符号的坐标变换和 2,304 个复合结果。镜像沿用 OmegaMath 的 [swapXY](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Geometry/OctantEdgeSum.lean)。
 
 有限观测采用 [archiveSynchronizedEdge、row 和 paths](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Computability/ArchiveClockSignedTables.lean) 的一个实例。样例将 X、Y、Z 轴成本分别取为 3、1、2，单位边读数相同才允许同步。XYZ 和 YXZ 的[成本差](packages/mm4_observer/clock.omega)为 +2、-2、0。计入每个顶点的空路径后，视域 3 的四行区间为 [0,2]、[-2,0]、[0,0]、[0,0]，视域 4 再次计算保持不变。历史验收将十四条具体运算转换与样例绑定，枚举、行递推和条件转换各自提供不同证据。

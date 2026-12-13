@@ -118,6 +118,24 @@ rows. The pin selection, decoding and wire-to-register mapping remain trusted.
 
 ## Geometry and finite observations
 
+[Lattice reflection](packages/mm3_octarcon/reflect.omega) sends a point
+`x` in the closed interval `[0, span]` to `span - x`. The two instances
+share a source file and witness `[3, 10]`. Each has its own finite proof
+and Rust function. The 8-bit instance accepts spans through 255. The
+16-bit instance accepts spans through 65,535. Rust asserts the width
+and `x <= span` on the two input words.
+
+```rust
+use omega_science::{omega_reflect_b8, omega_reflect_b16};
+assert_eq!(omega_reflect_b8([3, 10]), (true, [7]));
+assert_eq!(omega_reflect_b8([7, 10]), (true, [3]));
+assert_eq!(omega_reflect_b16([3, 256]), (true, [253]));
+```
+
+The circuit checks one reflection. To check a round trip in the native
+library, pass its result back as the first argument and keep the same
+span. The endpoints must swap, including the single point at span zero.
+
 The signed axis codes ±1, ±2 and ±3 denote the six unit directions of the
 rational grid with denominator 4. [Three unit edges](packages/mm3_octarcon/arc.omega)
 have length 3/4. The tests enumerate 48 signed permutations and all 2,304
