@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
-mod decision;
+pub mod decision;
+pub mod trace;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -24,6 +25,8 @@ struct Lock {
     packages: Vec<PathBuf>,
     functions: Vec<String>,
     guarded: Vec<String>,
+    checkpoints: Vec<[u64; 4]>,
+    tactic_sha256: String,
 }
 
 #[derive(Deserialize)]
@@ -80,7 +83,7 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary f6f0297064d3e317fdbf2bc175dab4a081742190ad12c5910242e63227dbda29 Run the compiler and Cargo then publish the artifact files
+// verus-boundary ce3eef8c3ddc8b589a684ecb3dac064af87c38be60ad1bc31be01aa04db3eeda Run the compiler and Cargo then publish the artifact files
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
@@ -110,7 +113,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     )?;
     run(Command::new(lang.join("target/release/omegalang"))
         .current_dir(work)
-        .env("PATH", path)
+        .env("PATH", &path)
         .args([
             "build",
             "--workspace",
@@ -144,6 +147,32 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     }
     fs::copy(out.join("target.mm0"), dest.join("universe.mm0"))?;
     fs::copy(out.join("proof.mmb"), dest.join("universe.mmb"))?;
+    let trace = trace::Trace::from_checkpoints(&lock.checkpoints)?;
+    fs::write(work.join("discovery.omega"), &trace.source)?;
+    run(Command::new(lang.join("target/release/omegalang"))
+        .current_dir(work)
+        .env("PATH", path)
+        .args([
+            "build",
+            "discovery.omega",
+            "--diff-test=5000",
+            &format!("--genesis={}", genesis.display()),
+            "--out-dir=discovery",
+        ]))?;
+    let dir = work.join("discovery");
+    check_report(
+        &fs::read(dir.join("report.json"))?,
+        &trace.names,
+        &trace.names,
+    )?;
+    for (src, ext) in [
+        ("target.mm0", "mm0"),
+        ("proof.mm1", "mm1"),
+        ("proof.mmb", "mmb"),
+        ("report.json", "json"),
+    ] {
+        fs::copy(dir.join(src), dest.join(format!("discovery_trace.{ext}")))?;
+    }
     Ok(())
 }
 
@@ -176,11 +205,25 @@ pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Re
 }
 
 // The verifier never builds omegalang or runs files from the compiler artifact.
-// verus-boundary 8f9ec71ab264acb32fed16f24a61135d982160c3135ded5cdbab9c88ab827379 Launch L0 and the C verifier over the same files
+// verus-boundary b99d6a916b9dcaf3260333ceebab99e618d225d607dbdc2e60a67e475de4d16e Launch L0 and the C verifier over the same files
 fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()> {
     let dest = Path::new(OUT);
-    let spec = dest.join("universe.mm0");
-    let proof = dest.join("universe.mmb");
+    let trace = trace::Trace::from_checkpoints(&lock.checkpoints)?;
+    trace.bind(
+        &fs::read_to_string(genesis)?,
+        &fs::read_to_string(dest.join("discovery_trace.mm0"))?,
+        &fs::read_to_string(dest.join("discovery_trace.mm1"))?,
+        &lock.tactic_sha256,
+    )?;
+    check_report(
+        &fs::read(dest.join("discovery_trace.json"))?,
+        &trace.names,
+        &trace.names,
+    )?;
+    println!(
+        "Replayed {} rule attempts, including the halt",
+        trace.names.len()
+    );
     run(Command::new("cargo").current_dir(kernel).args([
         "build",
         "--release",
@@ -188,14 +231,6 @@ fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()>
         "-p",
         "omegamm0-cli",
     ]))?;
-    run(Command::new(kernel.join("target/release/omegamm0-cli"))
-        .args(["verify", "--genesis"])
-        .arg(genesis)
-        .arg("--target")
-        .arg(&spec)
-        .arg("--proof")
-        .arg(&proof)
-        .arg("--require-witness"))?;
     let official = checkout(work, "digama0/mm0", &lock.mm0_c)?;
     let verifier = work.join("mm0-c");
     run(Command::new("gcc")
@@ -203,9 +238,22 @@ fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path) -> Result<()>
         .arg(official.join("mm0-c/main.c"))
         .arg("-o")
         .arg(&verifier))?;
-    run(Command::new(verifier)
-        .arg(proof)
-        .stdin(fs::File::open(spec)?))
+    for stem in ["universe", "discovery_trace"] {
+        let spec = dest.join(format!("{stem}.mm0"));
+        let proof = dest.join(format!("{stem}.mmb"));
+        run(Command::new(kernel.join("target/release/omegamm0-cli"))
+            .args(["verify", "--genesis"])
+            .arg(genesis)
+            .arg("--target")
+            .arg(&spec)
+            .arg("--proof")
+            .arg(&proof)
+            .arg("--require-witness"))?;
+        run(Command::new(&verifier)
+            .arg(proof)
+            .stdin(fs::File::open(spec)?))?;
+    }
+    Ok(())
 }
 
 // verus-boundary 6214ffc128de973f98a30a23cbbe9b608732504ce93c173a1d74c892d40794c6 Read variable-width little-endian operands with decision::next

@@ -19,14 +19,32 @@ cargo run --locked --release -- history theorem_dag.json
 The [workflow](.github/workflows/supreme_court.yml) separates production and verification.
 
 1. The build reads packages in manifest order, joins them as `workspace.omega` and runs `omegalang build --workspace --diff-test=5000`. It checks the per-function counts and checks the exported Rust binary under `target_universe/cargo_ws/`. Differential testing samples the executable behavior.
-2. A fresh runner receives only `universe.mm0` and `universe.mmb`. It builds the pinned L0 verifier, checks the genesis digest, and requires a witness for each exported instance. It never invokes the generator.
-3. The same runner builds official `mm0-c` directly from its pinned C sources and checks those same two files. Both tools must accept.
+2. A fresh runner receives the specification, proof and replay records. It builds the pinned L0 verifier, checks the genesis digest, and requires a witness for each exported instance. It never invokes the generator.
+3. The same runner builds official `mm0-c` directly from its pinned C sources and checks the same two pairs. Both tools must accept.
 4. The history check reconstructs signatures from the checked specification and edges from MMB theorem references, following local proof helpers. It rejects deletion or changes of previous signatures, including renamed variables. Only whitespace runs and line comments are normalized. Dependencies may change when a proof is replaced. The checked-in [inventory](theorem_dag.json) must equal the regenerated one.
 
 When adding a theorem, the last command writes `target_universe/theorem_dag.json` after checking the previous signatures. Review the new inventory, update the tracked file and rerun the comparison. CI always reads the previous inventory from the fixed base commit. Only the initial empty template lacks one. CI artifacts expire after one day.
 
+## Ordered trace
+
+The separate [replay](src/trace.rs) reads checkpoints of the form
+`[time, e2, e3, e5]` from Omega.toml. The first matching fraction in
+`[5/2, 5/3]` fires. Starting at `[4,6,0]`, the first rule wins four times.
+Six failed guards precede the second rule's six steps. Both guards fail at
+`[0,0,10]`. The 18 attempts produce 207 conditional conversions.
+
+The build writes `discovery_trace.mm0`, `discovery_trace.mm1`,
+`discovery_trace.mmb` and a JSON coverage report to `target_universe/`.
+The independent job replays all checkpoints, regenerates the exact MM0
+declarations and MM1 operands, checks the pinned tactic hash and verifies
+the proof with both kernels. Verus checks the priority decision, the
+decrease of `e2 + e3` and the final state contract for valid inputs with
+total exponent count at most 10,000. Encoding is a separate Rust boundary.
+Checkpoint replay can run for 10,000 steps. A single certificate must fit
+the kernel's 4,096 declaration slots including genesis.
+
 ## Remaining scope
 
-[Arithmetic](https://github.com/the-omega-institute/omegammX/issues/2) tracks rational bounds, continued fractions and valuations. [Program execution](https://github.com/the-omega-institute/omegammX/issues/3) tracks first-match exclusion, termination and replayable discovery traces. [Geometry and observers](https://github.com/the-omega-institute/omegammX/issues/4) tracks signed grids, arcs, finite horizons and fixed points.
+[Arithmetic](https://github.com/the-omega-institute/omegammX/issues/2) tracks rational bounds, continued fractions and valuations. [Geometry and observers](https://github.com/the-omega-institute/omegammX/issues/4) tracks signed grids, arcs, finite horizons and fixed points.
 
 [Verus](src/decision.rs) checks the runtime decisions for differential counts, revision pins, signature equality, required exports and byte ranges. [Rust](src/main.rs) handles file formats, joins, external commands and I/O. The proof assumes those observations are correct. Run `cargo test --locked` for concrete parser and comparison examples.
