@@ -33,6 +33,9 @@ jobs:
             target_universe/discovery_trace.mm1
             target_universe/discovery_trace.mmb
             target_universe/discovery_trace.json
+            target_universe/discovery_trace.ocirc
+            target_universe/discovery_trace.witness
+            target_universe/discovery_trace.lrat
             target_universe/native_trace.json
             target_universe/rat_step.bin
             target_universe/axis_cost.bin
