@@ -39,7 +39,7 @@ cargo run --locked --release -- history theorem_dag.json
 The [workflow](.github/workflows/supreme_court.yml) separates production and verification.
 
 1. The build reads packages in manifest order, joins them as `workspace.omega` and runs `omegalang build --workspace --emit-module --diff-test=5000`. It verifies the generated library with Verus and links the command-line driver to that library. Differential testing samples the executable behavior.
-2. A fresh runner receives the specification, proof, replay records and `rat_step.bin`. It builds the pinned L0 verifier, checks the genesis digest, and requires a witness for each exported instance. It never invokes the generator.
+2. A fresh runner receives the specification, proof, replay records, `axis_cost.bin` and `rat_step.bin`. It builds the pinned L0 verifier, checks the genesis digest, and requires a witness for each exported instance. It never invokes the generator.
 3. The same runner builds official `mm0-c` directly from its pinned C sources and checks the same two pairs. Both tools must accept.
 4. The history check reconstructs signatures from the checked specification and edges from MMB theorem references, following local proof helpers. It rejects deletion or changes of previous signatures, including renamed variables. Only whitespace runs and line comments are normalized. Dependencies may change when a proof is replaced. The checked-in [inventory](theorem_dag.json) must equal the regenerated one.
 
@@ -99,8 +99,13 @@ The example assigns X, Y and Z clock costs 3, 1 and 2. Equal unit readings
 admit a transition. XYZ and YXZ give [signed differences](packages/mm4_observer/clock.omega)
 +2, -2 and 0. Including the empty path at each vertex, the reachable intervals
 at horizon 3 are [0,2], [-2,0], [0,0], [0,0]. Updating every row at horizon
-4 gives the same table. The history gate binds eight concrete arithmetic
-conversions to this example. Enumeration, the signed table check and the
-two MM0 witness computations provide distinct evidence.
+4 gives the same table. The history gate binds fourteen arithmetic conversions
+to the three sample computations.
+
+[axis_cost](packages/mm4_observer/clock.omega) uses unsigned selection on
+axis magnitudes 1 through 3. The build runs the generated library for each
+input. The independent job checks all three flag and cost pairs in
+`axis_cost.bin` against both directions of each axis. The six MM0
+conversions for this function cover the specific input 2 and result 1.
 
 [Verus](src/decision.rs) checks the runtime decisions for differential counts, revision pins, signature equality, required exports and byte ranges. [Rust](src/main.rs) handles file formats, joins, external commands and I/O. The proof assumes those observations are correct. Run `cargo test --locked` for concrete parser and comparison examples.

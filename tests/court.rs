@@ -304,7 +304,30 @@ fn synchronized_observations_match_the_two_certified_witnesses() {
     assert_eq!(row((1, 3), (2, 1), (-1, 2)), (0, 0));
     let mut dag: Dag = serde_json::from_str(include_str!("../theorem_dag.json")).unwrap();
     court::projection(&dag).unwrap();
+    for (name, _) in dag
+        .iter()
+        .filter(|(name, _)| name.starts_with("axis_cost_"))
+    {
+        let mut altered: Dag = serde_json::from_str(include_str!("../theorem_dag.json")).unwrap();
+        altered.get_mut(name).unwrap().signature = dag["clock_gap_sound"].signature.clone();
+        assert!(court::projection(&altered).is_err(), "{name}");
+    }
     let wrong = dag["arc3_sound"].signature.clone();
     dag.get_mut("clock_gap_sound").unwrap().signature = wrong;
     assert!(court::projection(&dag).is_err());
+}
+
+#[test]
+fn generated_axis_costs_match_both_directions() {
+    use court::decision::valid_clock;
+    let rows = [1, 3, 1, 1, 1, 2];
+    assert!(valid_clock(&rows));
+    for i in 0..rows.len() {
+        let mut altered = rows;
+        altered[i] ^= 1;
+        assert!(!valid_clock(&altered));
+        assert!(!valid_clock(&rows[..i]));
+    }
+    assert!(!valid_clock(&[1, 1, 1, 3, 1, 2]));
+    assert!(!valid_clock(&[1, 3, 1, 1, 1, 2, 1, 2]));
 }
