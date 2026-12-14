@@ -347,6 +347,66 @@
     "signature": "theorem retreat_witness: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
     "uses": []
   },
+  "spend_sound": {
+    "signature": "theorem spend_sound: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "spend_trace1": {
+    "signature": "theorem spend_trace1: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "spend_trace10": {
+    "signature": "theorem spend_trace10: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "spend_trace11": {
+    "signature": "theorem spend_trace11: $ claim ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "spend_trace12": {
+    "signature": "theorem spend_trace12: $ claim ( b1 n0 ) $ > $ claim ( s100 n0 dead ) $;",
+    "uses": []
+  },
+  "spend_trace13": {
+    "signature": "theorem spend_trace13: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "spend_trace2": {
+    "signature": "theorem spend_trace2: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "spend_trace3": {
+    "signature": "theorem spend_trace3: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "spend_trace4": {
+    "signature": "theorem spend_trace4: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "spend_trace5": {
+    "signature": "theorem spend_trace5: $ claim ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "spend_trace6": {
+    "signature": "theorem spend_trace6: $ claim ( b1 n0 ) $ > $ claim ( s100 n0 dead ) $;",
+    "uses": []
+  },
+  "spend_trace7": {
+    "signature": "theorem spend_trace7: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "spend_trace8": {
+    "signature": "theorem spend_trace8: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "spend_trace9": {
+    "signature": "theorem spend_trace9: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "spend_witness": {
+    "signature": "theorem spend_witness: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
   "transfer_sound": {
     "signature": "theorem transfer_sound: $ claim ( b1 n0 ) $ > $ claim ( a010 n0 dead ) $;",
     "uses": []

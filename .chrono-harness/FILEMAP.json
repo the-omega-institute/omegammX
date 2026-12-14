@@ -856,6 +856,18 @@
       ]
     },
     {
+      "path": "packages/mm4_observer/budget.omega",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
+    },
+    {
       "path": "packages/mm4_observer/cap_reading.omega",
       "owner": "science-universe",
       "surface": "product",
