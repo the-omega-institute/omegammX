@@ -316,6 +316,43 @@ fn ten_steps_require_all_earlier_guards_and_both_halt_guards() {
 }
 
 #[test]
+fn total_requests_follow_only_successful_transitions() {
+    use court::trace::Trace;
+    let trace = Trace::from_checkpoints(&[[0, 1, 1, 2], [2, 0, 0, 4]]).unwrap();
+    let attempts = [
+        (0, true, [0, 1, 3]),
+        (0, false, [0, 1, 3]),
+        (1, true, [0, 0, 4]),
+        (0, false, [0, 0, 4]),
+        (1, false, [0, 0, 4]),
+    ];
+    trace.check_native(&attempts).unwrap();
+    let mut input = Vec::new();
+    let states = trace.write_totals(&attempts, 7, &mut input).unwrap();
+    assert_eq!(
+        input,
+        b"7 1 1 2 0 0 0 0 0\n7 0 1 3 0 0 0 0 0\n7 0 0 4 0 0 0 0 0\n"
+    );
+    let mut lines = "true [4]\ntrue [4]\ntrue [4]\nclock".lines();
+    trace.read_totals(&states, &mut lines).unwrap();
+    assert_eq!(lines.next(), Some("clock"));
+    for bad in ["false [4]", "true [5]", "true [4,4]", "true 4", ""] {
+        let output = format!("true [4]\n{bad}\ntrue [4]");
+        assert!(trace.read_totals(&states, &mut output.lines()).is_err());
+    }
+    assert!(
+        trace
+            .read_totals(&states, &mut "true [4]\ntrue [4]".lines())
+            .is_err()
+    );
+    let invalid = [[1, 1, 2], [0, 1, 4], [0, 0, 4]];
+    for value in [4, 5] {
+        let data = format!("true [4]\ntrue [{value}]\ntrue [4]");
+        assert!(trace.read_totals(&invalid, &mut data.lines()).is_err());
+    }
+}
+
+#[test]
 fn native_chain_consumes_each_reply_and_checks_halt() {
     use court::trace::Trace;
     let trace = Trace::from_checkpoints(&[[0, 1, 1, 0], [2, 0, 0, 2]]).unwrap();

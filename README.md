@@ -78,6 +78,19 @@ When adding a theorem, the last command writes `target_universe/theorem_dag.json
 
 ## Ordered trace
 
+[Exponent total](packages/mm2_fractran/exponent_total.omega) uses
+`fold` to sum eight exponent slots. Each slot ranges from 0 through
+65,535. The finite certificate covers this sum on that domain.
+
+The build sends the initial state and each successful native transition
+to the generated library. It appends five zero slots and compares each
+result with the independent three-slot sum and with the initial total.
+For [5/2, 5/3], a successful step moves one exponent unit from the
+first or second slot to the third. Starting at [4,6,0], the total stays
+10 at all 11 states. Failed attempts leave the state unchanged. Other
+programs can change this total. For example, 5/4 spends two units and
+adds one.
+
 The separate [replay](src/trace.rs) reads checkpoints of the form
 `[time, e2, e3, e5]` from Omega.toml. The first matching fraction in
 `[5/2, 5/3]` fires. Starting at `[4,6,0]`, the first rule wins four times.

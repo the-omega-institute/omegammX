@@ -116,6 +116,41 @@ impl Trace {
         Ok(())
     }
 
+    /// The initial state and each successful transition appear once.
+    // verus-boundary e4572317a6ced908fa81b2416e3d8e262ea6696099180062d4773dcbbb34f950 Encode the starting point and native hits for the eight-slot driver protocol
+    pub fn write_totals(
+        &self,
+        attempts: &[Observation],
+        id: usize,
+        mut input: impl std::io::Write,
+    ) -> Result<Vec<[u64; 3]>> {
+        let mut states = vec![self.initial];
+        states.extend(attempts.iter().filter(|row| row.1).map(|row| row.2));
+        for [a, b, c] in &states {
+            writeln!(input, "{id} {a} {b} {c} 0 0 0 0 0")?;
+        }
+        Ok(states)
+    }
+
+    // verus-boundary a5fb060c6dec489d01610b85ee7df4dea879de25584fe319401f9fcf0432e5b2 Match JSON responses with states and compare against decision::exponent_sum
+    pub fn read_totals(&self, states: &[[u64; 3]], lines: &mut std::str::Lines<'_>) -> Result<u64> {
+        let initial = decision::exponent_sum(self.initial).ok_or("invalid initial state")?;
+        if states.len() != self.expected.iter().filter(|row| row.1).count() + 1 {
+            return Err("wrong number of states".into());
+        }
+        for (i, &state) in states.iter().enumerate() {
+            let record = lines
+                .next()
+                .and_then(|line| line.strip_prefix("true "))
+                .ok_or("missing or inactive exponent_total result")?;
+            let [actual]: [u64; 1] = serde_json::from_str(record)?;
+            if actual != initial || decision::exponent_sum(state) != Some(actual) {
+                return Err(format!("exponent total mismatch at state {i}").into());
+            }
+        }
+        Ok(initial)
+    }
+
     /// Drive the reviewed circuit from its own previous output. Reported
     /// witnesses are observations to check, never the source of the state.
     // verus-boundary 005583558d53c3bee78b3b623f054da73e45dd246c0325c0c407570758f232a4 Decode and authenticate OC01, JSON fields and wire indices for append_gates and same_run

@@ -116,6 +116,14 @@ pub fn valid_start(s: [u64; 3]) -> (yes: bool)
     s[0] <= 10000 && s[1] <= 10000 - s[0] && s[2] <= 10000 - s[0] - s[1]
 }
 
+pub fn exponent_sum(s: [u64; 3]) -> (total: Option<u64>)
+    ensures
+        total.is_some() == (s[0] + s[1] + s[2] <= 10000),
+        total.is_some() ==> total.unwrap() == s[0] + s[1] + s[2],
+{
+    if valid_start(s) { Some(s[0] + s[1] + s[2]) } else { None }
+}
+
 pub fn step(s: [u64; 3]) -> (out: Option<(usize, [u64; 3])>)
     ensures
         out.is_none() == (s[0] + s[1] + s[2] > 10000 || (s[0] == 0 && s[1] == 0)),
