@@ -118,6 +118,21 @@ rows. The pin selection, decoding and wire-to-register mapping remain trusted.
 
 ## Geometry and finite observations
 
+[Axis cycling](packages/mm3_octarcon/cycle_axes.omega) takes three
+8-bit coordinates and returns `[y, z, x]`. It reads lanes 2, 3, 1 in
+one-based order. Applying it to the positive basis vectors X, Y, Z gives
+Z, X, Y respectively. These images encode the signed permutation
+`[3, 1, 2]` among the [48 actions](tests/court.rs). Three calls recover
+the original coordinates. The MM0 conversions cover the witness
+bounds. The circuit and the generated Verus postcondition cover
+one call. The native round-trip check runs all 256³ triples.
+
+```rust
+use omega_science::omega_cycle_axes;
+assert_eq!(omega_cycle_axes([1, 2, 3]), (true, [2, 3, 1]));
+assert_eq!(omega_cycle_axes([1, 0, 0]), (true, [0, 0, 1]));
+```
+
 [Lattice translation](packages/mm3_octarcon/translation.omega) uses
 multiple 64-bit words for one coordinate. List the least significant
 word first and put all words of the starting point before the offset.

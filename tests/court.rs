@@ -250,6 +250,47 @@ fn differential_coverage_is_per_function() {
 }
 
 #[test]
+fn direct_wiring_requires_the_entire_axis_cycle() {
+    let row = json!({
+        "name": "cycle_axes", "nodes": 0, "obligations": 0,
+        "active": 5000, "fallback": 0, "cases": 5000,
+        "finite": {
+            "active": 2, "input_bits": 192, "fallback": [],
+            "result": [
+                (67..=130).collect::<Vec<_>>(),
+                (131..=194).collect::<Vec<_>>(),
+                (3..=66).collect::<Vec<_>>()
+            ]
+        }
+    });
+    let check = |entry: serde_json::Value| {
+        let name = entry["name"].as_str().unwrap().to_owned();
+        let report = json!({"functions":[entry], "diff_test":5000});
+        check_report(&serde_json::to_vec(&report).unwrap(), &[name], &[])
+    };
+    check(row.clone()).unwrap();
+    for (path, value) in [
+        ("/name", json!("add")),
+        ("/nodes", json!(1)),
+        ("/obligations", json!(1)),
+        ("/active", json!(4999)),
+        ("/fallback", json!(1)),
+        ("/cases", json!(4999)),
+        ("/finite", json!(null)),
+        ("/finite/active", json!(1)),
+        ("/finite/input_bits", json!(191)),
+        ("/finite/fallback", json!([[1]])),
+        ("/finite/result/0", row["finite"]["result"][1].clone()),
+        ("/finite/result/1/63", json!(193)),
+        ("/finite/result/2", json!([])),
+    ] {
+        let mut bad = row.clone();
+        *bad.pointer_mut(path).unwrap() = value;
+        assert!(check(bad).is_err(), "{path}");
+    }
+}
+
+#[test]
 fn ten_steps_require_all_earlier_guards_and_both_halt_guards() {
     use court::{decision, trace::Trace};
     let checkpoints = [[0, 4, 6, 0], [1, 3, 6, 1], [4, 0, 6, 4], [10, 0, 0, 10]];

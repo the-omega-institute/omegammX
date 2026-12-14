@@ -61,6 +61,14 @@ assert_eq!(omega_rat_step([12, 8]), (true, [4]));
 
 ## 几何与有限观测
 
+[三轴循环](packages/mm3_octarcon/cycle_axes.omega) 接收三个 8 位坐标，按第 2、3、1 槽的顺序返回 `[y,z,x]`。分别输入正基向量 X、Y、Z 时，输出依次为 Z、X、Y。按基向量像编码即为[已有 48 个带符号置换](tests/court.rs)中的 `[3,1,2]`。MM0 转换核对见证的界限，有限电路和生成的 Verus 后置条件覆盖一次调用。原生验收遍历全部 256³ 个点，检查连续调用三次后恢复原坐标。
+
+```rust
+use omega_science::omega_cycle_axes;
+assert_eq!(omega_cycle_axes([1, 2, 3]), (true, [2, 3, 1]));
+assert_eq!(omega_cycle_axes([1, 0, 0]), (true, [0, 0, 1]));
+```
+
 [格点平移](packages/mm3_octarcon/translation.omega) 用多个 64 位字表示一个坐标，最低有效字在前。先给出起点的所有字，再给出位移的所有字。见证中每个字占八个小端字节。`Nat` 内的进位和借位会跨字传递，`Reg` 各槽仍然独立。
 
 `translate` 将两个小于 2^127 的自然数相加，结果最大为 2^128 − 2。`retreat` 要求起点至少为 2^192，位移小于 2^192，所以后移后的坐标始终为正。即使某些其他输入对也能算出有效结果，接口只接受上述范围。

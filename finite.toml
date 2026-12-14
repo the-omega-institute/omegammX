@@ -65,3 +65,9 @@ circuit_sha256 = "22190e2e9e0855f5a6c952faba87cf83fe9891fe2da846b695cdc0ca163f5f
 source = "packages/mm3_octarcon/translation.omega"
 source_sha256 = "8123066a2ded6fa2898dab22ac2d371e82f93c0532cb9fc632f4e2a373e0a725"
 inputs = [0, 0, 0, 1, 1, 0, 0, 0]
+
+[cycle_axes]
+circuit_sha256 = "cf1cff4958bf83afafd2efc4e39c46b30197b50ecb156c71a1eff41bbca52975"
+source = "packages/mm3_octarcon/cycle_axes.omega"
+source_sha256 = "c92ed6b03956a73bdf0370eb3da92bcacbc3b781b0a46443110d810ba7efd130"
+inputs = [1, 2, 3]
