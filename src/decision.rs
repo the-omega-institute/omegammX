@@ -192,28 +192,84 @@ pub fn append_gates(w: &mut Vec<bool>, g: &[(usize,usize)]) -> (ok:bool)
     true
 }
 
-pub fn same_run(expected: &[Observation], actual: &[Observation]) -> (ok: bool)
-    ensures ok == (expected.len() == actual.len() &&
-        forall |j: int| 0 <= j < expected.len() ==> expected[j] == actual[j]),
+/// Index zero starts at rule 0. A failed rule 1 ends the entire run.
+pub open spec fn legal_attempt(start: [u64; 3], rows: Seq<Observation>, i: int) -> bool
+    recommends 0 <= i < rows.len(),
 {
-    if expected.len() != actual.len() { return false; }
+    let (rule, hit, after) = rows[i];
+    let before = if i == 0 { start } else { rows[i-1].2 };
+    &&& rule == (if i == 0 || rows[i-1].1 { 0int } else { 1int })
+    &&& i == 0 || rows[i-1].1 || rows[i-1].0 == 0
+    &&& hit == (if rule == 0 { before[0] > 0 } else { before[1] > 0 })
+    &&& rule == 1 ==> before[0] == 0
+    &&& if hit {
+        &&& after[0] + (if rule == 0 { 1int } else { 0int }) == before[0]
+        &&& after[1] + (if rule == 1 { 1int } else { 0int }) == before[1]
+        &&& after[2] == before[2] + 1
+    } else { after@ == before@ }
+}
+
+/// Check the decoded observations without trusting a generated reference log.
+pub fn ordered_run(start: [u64; 3], rows: &[Observation]) -> (ok: bool)
+    ensures ok ==> ({
+        let last = rows.len() - 1;
+        &&& start[0] + start[1] + start[2] <= 10000
+        &&& rows.len() == start[0] + 2 * start[1] + 2
+        &&& forall |j:int| 0 <= j < rows.len() ==> #[trigger] legal_attempt(start,rows@,j)
+        &&& rows[last].0 == 1 && !rows[last].1
+        &&& rows[last].2[0] == 0 && rows[last].2[1] == 0
+        &&& rows[last].2[2] == start[0] + start[1] + start[2]
+    }),
+{
+    if !valid_start(start) || rows.len() != (start[0] + 2 * start[1] + 2) as usize {
+        return false;
+    }
+    let mut s = start;
+    let mut rule = 0usize;
     let mut i = 0usize;
-    while i < expected.len()
+    while i < rows.len()
         invariant
-            i <= expected.len() == actual.len(),
-            forall |j: int| 0 <= j < i ==> expected[j] == actual[j],
-        decreases expected.len() - i,
+            i <= rows.len(), rows.len() == start[0] + 2 * start[1] + 2,
+            s[0] + s[1] + s[2] == start[0] + start[1] + start[2] <= 10000,
+            i == 0 ==> s == start && rule == 0,
+            i > 0 ==> s == rows[i-1].2 && (rows[i-1].1 || rows[i-1].0 == 0),
+            i > 0 ==> rule == (if rows[i-1].1 { 0int } else { 1int }),
+            rule <= 1, rule == 1 ==> s[0] == 0,
+            forall |j:int| 0 <= j < i ==> #[trigger] legal_attempt(start,rows@,j),
+        decreases rows.len() - i,
     {
-        let (k, hit, state) = expected[i];
-        let (l, fired, observed) = actual[i];
-        if k != l || hit != fired ||
-           state[0] != observed[0] || state[1] != observed[1] || state[2] != observed[2] {
+        let (k, hit, observed) = rows[i];
+        if k != rule || hit != (s[rule] > 0) { return false; }
+        let after = if hit {
+            if rule == 0 { [s[0]-1, s[1], s[2]+1] }
+            else { [s[0], s[1]-1, s[2]+1] }
+        } else { s };
+        if after[0] != observed[0] || after[1] != observed[1] || after[2] != observed[2] {
             return false;
         }
-        assert(state@ == observed@);
+        assert(after@ == observed@);
+        assert(hit == (if rule == 0 { s[0] > 0 } else { s[1] > 0 }));
+        assert(s == (if i == 0 { start } else { rows[i-1].2 }));
+        assert(legal_attempt(start,rows@,i as int));
+        if !hit && rule == 1 { return i + 1 == rows.len(); }
+        s = observed;
+        rule = if hit { 0 } else { 1 };
         i += 1;
     }
-    true
+    false
+}
+
+pub open spec fn checkpoint(first: [u64;4], point: [u64;4]) -> bool {
+    &&& point[0] <= first[1] + first[2]
+    &&& point[1] == (if point[0] < first[1] { first[1] - point[0] } else { 0int })
+    &&& point[0] + point[1] + point[2] == first[1] + first[2]
+    &&& point[3] == first[3] + point[0]
+}
+
+pub open spec fn checkpoint_at(records: Seq<[u64;4]>, j: int) -> bool
+    recommends 0 <= j < records.len(),
+{
+    checkpoint(records[0],records[j]) && (j == 0 || records[j-1][0] < records[j][0])
 }
 
 /// Replay every transition, requiring an ordered checkpoint at halt.
@@ -221,7 +277,8 @@ pub fn replay(records: &[[u64; 4]]) -> (ok: bool)
     ensures ok ==> records.len() >= 2 && records[0][0] == 0 &&
         records[records.len()-1][0] == records[0][1] + records[0][2] &&
         records[records.len()-1][1] == 0 && records[records.len()-1][2] == 0 &&
-        records[records.len()-1][3] == records[0][1] + records[0][2] + records[0][3],
+        records[records.len()-1][3] == records[0][1] + records[0][2] + records[0][3] &&
+        (forall |j:int| 0 <= j < records.len() ==> #[trigger] checkpoint_at(records@,j)),
 {
     if records.len() < 2 || records[0][0] != 0 { return false; }
     let mut s = [records[0][1], records[0][2], records[0][3]];
@@ -232,7 +289,10 @@ pub fn replay(records: &[[u64; 4]]) -> (ok: bool)
         invariant
             records.len() >= 2,
             records[0][0] == 0,
-            i < records.len(),
+            1 <= i < records.len(),
+            records[i-1][0] <= time,
+            s[0] == (if time < records[0][1] { records[0][1] - time } else { 0int }),
+            forall |j:int| 0 <= j < i ==> #[trigger] checkpoint_at(records@,j),
             s[0] + s[1] + s[2] <= 10000,
             time + s[0] + s[1] == records[0][1] + records[0][2],
             s[2] == time + records[0][3],
@@ -246,6 +306,7 @@ pub fn replay(records: &[[u64; 4]]) -> (ok: bool)
         if r[0] < time { return false; }
         if r[0] == time {
             if r[1] != s[0] || r[2] != s[1] || r[3] != s[2] { return false; }
+            assert(checkpoint_at(records@, i as int));
             if i + 1 == records.len() {
                 return s[0] == 0 && s[1] == 0;
             }

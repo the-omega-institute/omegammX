@@ -111,10 +111,13 @@ Each response supplies the next input. A hit restarts at the first rule.
 A miss tries the next rule or stops if both have failed. The build records
 each response as `[rule_index, hit, [e2, e3, e5]]` in `native_trace.json`.
 For example, attempt five returns `[0, false, [0, 6, 4]]`. Attempt six
-returns `[1, true, [0, 5, 5]]`. The isolated job compares every row with
-the independent replay, including order and length. Verus checks that
-comparison on the decoded rows. The process, transport and JSON decoder
-remain outside this proof.
+returns `[1, true, [0, 5, 5]]`. The isolated job checks both the native
+and circuit observations directly from the initial registers. Starting at
+`[a,b,c]`, the first rule succeeds `a` times. Each of the next `b` successes
+requires a failed first guard. Two final misses confirm the halt, giving
+`a + 2b + 2` attempts. Verus checks the rule, guard, and three output
+registers at every attempt, plus the time and state of every checkpoint.
+The process, transport and JSON decoder remain outside this proof.
 
 The build writes `discovery_trace.mm0`, `discovery_trace.mm1`,
 `discovery_trace.mmb` and a JSON coverage report to `target_universe/`.
@@ -135,8 +138,8 @@ order. L0 verifies the proof and initial witness. Starting from the checkpoint,
 the job evaluates every attempt, taking the next input from its own outputs
 and comparing it with the recorded witness. It requires the two failed halt
 guards. Both this run and the native run must match the checkpoint replay.
-Verus covers NAND evaluation, prior-wire references and comparison of decoded
-rows. The pin selection, decoding and wire-to-register mapping remain trusted.
+Verus covers NAND evaluation, prior-wire references and each decoded
+transition. The pin selection, decoding and wire-to-register mapping remain trusted.
 
 ## Geometry and finite observations
 

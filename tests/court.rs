@@ -301,6 +301,68 @@ fn direct_wiring_requires_the_entire_axis_cycle() {
 }
 
 #[test]
+fn ordered_attempts_check_all_inputs_and_the_two_failed_guards() {
+    use court::decision::ordered_run;
+    let start = [1, 1, 0];
+    let exact = [
+        (0, true, [0, 1, 1]),
+        (0, false, [0, 1, 1]),
+        (1, true, [0, 0, 2]),
+        (0, false, [0, 0, 2]),
+        (1, false, [0, 0, 2]),
+    ];
+    assert!(ordered_run(start, &exact));
+    // The same end, elapsed steps and conserved sum with rule 1 firing first.
+    let mut reordered = exact;
+    reordered[..3].copy_from_slice(&[
+        (0, false, start),
+        (1, true, [1, 0, 1]),
+        (0, true, [0, 0, 2]),
+    ]);
+    assert!(!ordered_run(start, &reordered));
+    for i in 0..exact.len() {
+        let mut rows = exact.to_vec();
+        rows.remove(i);
+        assert!(!ordered_run(start, &rows));
+        rows.insert(i, exact[i]);
+        rows.insert(i, exact[i]);
+        assert!(!ordered_run(start, &rows));
+        for field in 0..5 {
+            let mut changed = exact;
+            match field {
+                0 => changed[i].0 ^= 1,
+                1 => changed[i].1 = !changed[i].1,
+                j => changed[i].2[j - 2] += 1,
+            }
+            assert!(!ordered_run(start, &changed));
+        }
+    }
+    assert!(!ordered_run([u64::MAX, 1, 0], &exact));
+    assert!(ordered_run([0, 0, 2], &exact[3..]));
+}
+
+#[test]
+fn ten_thousand_second_rule_steps_have_twenty_thousand_and_two_attempts() {
+    use court::decision::{ordered_run, replay};
+    let mut rows = Vec::new();
+    for t in 0..10000 {
+        rows.push((0, false, [0, 10000 - t, t]));
+        rows.push((1, true, [0, 9999 - t, t + 1]));
+    }
+    rows.push((0, false, [0, 0, 10000]));
+    rows.push((1, false, [0, 0, 10000]));
+    assert!(ordered_run([0, 10000, 0], &rows));
+    rows[10000].2[1] -= 1;
+    assert!(!ordered_run([0, 10000, 0], &rows));
+    let mut points = [[0, 4000, 6000, 0], [4001, 0, 5999, 4001], [10000, 0, 0, 10000]];
+    assert!(replay(&points));
+    points[1] = [4001, 1, 5998, 4001];
+    assert!(!replay(&points));
+    points[1] = points[0];
+    assert!(!replay(&points));
+}
+
+#[test]
 fn ten_steps_require_all_earlier_guards_and_both_halt_guards() {
     use court::{decision, trace::Trace};
     let checkpoints = [[0, 4, 6, 0], [1, 3, 6, 1], [4, 0, 6, 4], [10, 0, 0, 10]];
