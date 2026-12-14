@@ -1,9 +1,161 @@
 #[allow(dead_code)]
 #[path = "../src/main.rs"]
 mod court;
+#[path = "../src/native.rs"]
+mod native;
 
 use court::{Dag, archive, check_history, check_report};
 use serde_json::json;
+
+#[test]
+fn checkpoints_require_every_native_reply_interval_and_halt() {
+    use court::checkpoints::replay;
+    let mut bytes = Vec::new();
+    let start = [1, 3, 2];
+    let mut replies = [
+        (0, true, [0, 3, 3]),
+        (0, false, [0, 3, 3]),
+        (1, true, [0, 2, 4]),
+        (0, false, [0, 2, 4]),
+        (1, true, [0, 1, 5]),
+        (0, false, [0, 1, 5]),
+        (1, true, [0, 0, 6]),
+        (0, false, [0, 0, 6]),
+        (1, false, [0, 0, 6]),
+    ]
+    .into_iter();
+    let mut before = start;
+    let count = native::drive(&mut bytes, start, 2, |args| {
+        let (k, hit, next) = replies.next().unwrap();
+        assert_eq!(&args[..3], &before);
+        assert_eq!(&args[3..], &[1 - k, k, 0, 0, 0, 1]);
+        before = next;
+        (hit, next)
+    })
+    .unwrap();
+    assert_eq!(count, 9);
+    assert_eq!(replies.next(), None);
+    let expected: Vec<_> = [
+        0u64, 1, 3, 2, 2, 0, 2, 4, 4, 0, 0, 6, 0, 0, 0, 0, 6, 1, 0, 0, 0, 6, 9,
+    ]
+    .into_iter()
+    .flat_map(u64::to_le_bytes)
+    .collect();
+    assert_eq!(bytes, expected);
+    let check = |data: &[u8]| replay(data, start, 2);
+    assert_eq!(check(&bytes).unwrap(), 9);
+    assert!(replay(bytes.as_slice(), [2, 2, 2], 2).is_err());
+    assert!(replay(bytes.as_slice(), start, 0).is_err());
+    for i in 0..bytes.len() {
+        assert!(check(&bytes[..i]).is_err());
+        bytes[i] ^= 1;
+        assert!(check(&bytes).is_err(), "byte {i}");
+        bytes[i] ^= 1;
+    }
+    let mut duplicate = bytes.clone();
+    duplicate[32..64].copy_from_slice(&bytes[0..32]);
+    assert!(check(&duplicate).is_err());
+    let mut swapped = bytes.clone();
+    swapped[..64].rotate_left(32);
+    assert!(check(&swapped).is_err());
+    bytes.push(0);
+    assert!(check(&bytes).is_err());
+    for reply in [(false, start), (true, [1, 2, 3]), (true, [0, 3, 4])] {
+        assert!(native::drive(std::io::sink(), start, 2, |_| reply).is_err());
+    }
+    assert!(native::drive(std::io::sink(), [0, 1, 0], 1, |_| (false, [0, 0, 0])).is_err());
+}
+
+#[test]
+fn billion_window_preserves_the_old_horizon_and_counts_misses() {
+    use court::decision::*;
+    let initial = [400_000_003, 599_999_997, 0];
+    assert!(!valid_start(initial));
+    assert_eq!(attempt_count(initial), 0);
+    assert_eq!(
+        replay_window(initial, 10_000),
+        Some(([399_990_003, 599_999_997, 10_000], 10_000))
+    );
+    assert_eq!(
+        replay_window([3, 599_999_997, 400_000_000], 10_000),
+        Some(([0, 599_990_000, 400_010_000], 19_997))
+    );
+    assert_eq!(
+        replay_window([0, 10_000, 999_990_000], 10_000),
+        Some(([0, 0, 1_000_000_000], 20_000))
+    );
+    assert_eq!(replay_window([0, 1, 1_000_000_000], 1), None);
+    assert_eq!(replay_window([0, 1, 0], 2), None);
+    assert_eq!(replay_window([u64::MAX, 1, 0], 1), None);
+    assert_eq!(halt_guards([0, 1, 0]), None);
+    assert_eq!(halt_guards([0, 0, 1_000_000_001]), None);
+}
+
+#[test]
+fn packed_columns_match_scalar_words_including_wrap_and_partial_batches() {
+    use court::checkpoints::plane;
+    for start in [
+        0u64,
+        1,
+        400_000_003,
+        599_999_997,
+        1_000_000_000,
+        u64::MAX - 64,
+    ] {
+        for offset in 0..64 {
+            let base = start.wrapping_add(offset);
+            for change in [-1i8, 0, 1] {
+                for k in 0..64 {
+                    let mut expected = 0;
+                    for lane in 0..64 {
+                        let x = base.wrapping_add_signed(lane * i64::from(change));
+                        expected |= ((x >> k) & 1) << lane;
+                    }
+                    assert_eq!(plane(base, change, k), expected);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn packed_miss_rejects_wrong_wires_and_the_last_live_column() {
+    use court::checkpoints::Packed;
+    // Group 1 misses on rule 0. Its last 61 columns have e3 = 61..1.
+    let tail = 599_999_997 - 61;
+    let lanes: [Vec<u16>; 3] =
+        std::array::from_fn(|i| (0..64).map(|j| 3 + 64 * i as u16 + j).collect());
+    let map = json!({"active":1,"result":lanes,"fallback":lanes});
+    let circuit = *b"OC01\x40\x02\x01\0\x02\0\x01\0\x01\0\x01\0";
+    let check = |bytes: &[u8], map: &serde_json::Value, start| {
+        Packed::decode(bytes, &serde_json::to_vec(map).unwrap())
+            .is_ok_and(|net| net.batch(&mut Vec::new(), 1, start))
+    };
+    assert!(check(&circuit, &map, tail));
+    assert!(!check(&circuit, &map, tail + 61));
+    for offset in [8, 10, 12, 14] {
+        let mut bad = circuit;
+        bad[offset] = 0;
+        assert!(!check(&bad, &map, tail));
+    }
+    for (offset, wire) in [(8, 1), (10, 2)] {
+        let mut bad = circuit;
+        bad[offset] = wire;
+        assert!(!check(&bad, &map, tail));
+    }
+    for (field, wire) in [("/active", 2), ("/fallback/1/0", 1), ("/result/0/0", 580)] {
+        let mut bad = map.clone();
+        *bad.pointer_mut(field).unwrap() = json!(wire);
+        assert!(!check(&circuit, &bad, tail));
+    }
+    // In a two-column tail e3 is 2,1. Replacing its low wire by false
+    // changes only the last live column; dead columns must be ignored.
+    let mut wrong = map.clone();
+    wrong["fallback"][1][0] = json!(1);
+    assert!(!check(&circuit, &wrong, tail + 59));
+    wrong["fallback"][1][0] = json!(2);
+    assert!(check(&circuit, &wrong, tail + 60));
+}
 
 #[test]
 fn mediant_checks_each_order_against_the_sum() {
@@ -18,14 +170,15 @@ fn mediant_checks_each_order_against_the_sum() {
 #[test]
 fn nand_evaluation_rejects_reserved_and_future_wires() {
     use court::decision::append_gates;
-    let mut w = vec![false, false, true];
+    let one = u64::MAX;
+    let mut w = vec![0, 0, one];
     assert!(append_gates(
         &mut w,
         &[(1, 1), (1, 2), (2, 1), (2, 2), (3, 6)]
     ));
-    assert_eq!(w, [false, false, true, true, true, true, false, true]);
+    assert_eq!(w, [0, 0, one, one, one, one, 0, one]);
     for bad in [(1, 0), (0, 2), (3, 1), (2, 4)] {
-        assert!(!append_gates(&mut vec![false, false, true], &[bad]));
+        assert!(!append_gates(&mut vec![0, 0, one], &[bad]));
     }
 }
 

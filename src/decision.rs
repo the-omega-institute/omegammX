@@ -234,6 +234,73 @@ pub open spec fn transition(s: [u64;3], row: Observation) -> bool {
     } else { after@ == s@ }
 }
 
+/// One actual guard evaluation. Rule 1 is legal only after rule 0 missed.
+#[inline(never)]
+pub fn try_rule(s: [u64;3], k: usize) -> (row: Observation)
+    requires s[0]+s[1]+s[2] <= 1_000_000_000, k == 0 || (k == 1 && s[0] == 0),
+    ensures row.0 == k, transition(s,row),
+        row.2[0]+row.2[1]+row.2[2] == s[0]+s[1]+s[2],
+{
+    if s[k] == 0 { return (k, false, s); }
+    if k == 0 { (k, true, [s[0]-1,s[1],s[2]+1]) }
+    else { (k, true, [s[0],s[1]-1,s[2]+1]) }
+}
+
+/// Independently execute one checkpoint interval. The result counts misses too.
+pub fn replay_window(start: [u64;3], hits: u64) -> (out: Option<([u64;3],u64)>)
+    ensures
+        out.is_some() == (start[0]+start[1]+start[2] <= 1_000_000_000 &&
+                          0 < hits <= start[0]+start[1]),
+        out.is_some() ==> ({
+            let (s,n) = out.unwrap();
+            &&& s[0] == (if hits < start[0] { start[0]-hits } else { 0int })
+            &&& s[0]+s[1]+hits == start[0]+start[1]
+            &&& s[2] == start[2]+hits
+            &&& n+start[0] == 2*hits+s[0]
+        }),
+{
+    let [a,b,c] = start;
+    if a > 1_000_000_000 || b > 1_000_000_000-a || c > 1_000_000_000-a-b ||
+        hits == 0 || hits > a+b { return None; }
+    let mut s = start;
+    let mut i = 0u64;
+    let mut n = 0u64;
+    while i < hits
+        invariant
+            start == [a,b,c], a+b+c <= 1_000_000_000,
+            i <= hits <= a+b, hits > 0,
+            s[0] == (if i < a { a-i } else { 0int }),
+            s[0]+s[1]+i == a+b, s[2] == c+i,
+            n+a == 2*i+s[0],
+        decreases hits-i,
+    {
+        let first = try_rule(s,0);
+        n += 1;
+        if first.1 {
+            s = first.2;
+        } else {
+            let second = try_rule(first.2,1);
+            assert(second.1);
+            n += 1;
+            s = second.2;
+        }
+        i += 1;
+    }
+    Some((s,n))
+}
+
+/// Both terminal misses must preserve the last successful state.
+pub fn halt_guards(s: [u64;3]) -> (out: Option<[Observation;2]>)
+    ensures out.is_some() == (s[0] == 0 && s[1] == 0 && s[2] <= 1_000_000_000),
+        out.is_some() ==> out.unwrap()[0] == (0usize,false,s) &&
+                          out.unwrap()[1] == (1usize,false,s),
+{
+    if s[0] != 0 || s[1] != 0 || s[2] > 1_000_000_000 { return None; }
+    let first = try_rule(s,0);
+    let second = try_rule(first.2,1);
+    Some([first,second])
+}
+
 /// Check one streamed observation. Every accepted nonterminal result is the
 /// input at the following absolute index. Only the last guard may halt.
 pub fn check_attempt(start: [u64;3], i: usize, row: Observation) -> (ok: bool)
@@ -253,10 +320,7 @@ pub fn check_attempt(start: [u64;3], i: usize, row: Observation) -> (ok: bool)
     let Some((s,rule)) = attempt_input(start,i) else { return false; };
     let (k,hit,observed) = row;
     if k != rule || hit != (s[rule] > 0) { return false; }
-    let after = if hit {
-        if rule == 0 { [s[0]-1, s[1], s[2]+1] }
-        else { [s[0], s[1]-1, s[2]+1] }
-    } else { s };
+    let after = try_rule(s,rule).2;
     if after[0] != observed[0] || after[1] != observed[1] || after[2] != observed[2] {
         return false;
     }
@@ -269,8 +333,17 @@ pub fn check_attempt(start: [u64;3], i: usize, row: Observation) -> (ok: bool)
     true
 }
 
+/// Each bit of a packed NAND evaluates the same gate on that column alone.
+pub proof fn lane_independence(x:u64, y:u64, i:u64)
+    requires i < 64,
+    ensures (((!(x & y) >> i) & 1) == 1) == !(((x >> i) & 1) == 1 && ((y >> i) & 1) == 1),
+{
+    assert((((!(x & y) >> i) & 1) == 1) == !(((x >> i) & 1) == 1 && ((y >> i) & 1) == 1)) by(bit_vector)
+        requires i < 64;
+}
+
 /// Wire zero is reserved. Each NAND may use only earlier wire numbers.
-pub fn append_gates(w: &mut Vec<bool>, g: &[(usize,usize)]) -> (ok:bool)
+pub fn append_gates(w: &mut Vec<u64>, g: &[(usize,usize)]) -> (ok:bool)
     ensures ok ==> ({
         let n = old(w).len();
         let out = *final(w);
@@ -279,7 +352,7 @@ pub fn append_gates(w: &mut Vec<bool>, g: &[(usize,usize)]) -> (ok:bool)
         &&& forall |j:int| 0 <= j < g.len() ==> ({
             let (l,r) = #[trigger] g[j];
             0 < l < n+j && 0 < r < n+j &&
-            out[n+j] == !(out[l as int] && out[r as int])
+            out[n+j] == !(out[l as int] & out[r as int])
         })
     })
 {
@@ -293,13 +366,13 @@ pub fn append_gates(w: &mut Vec<bool>, g: &[(usize,usize)]) -> (ok:bool)
             forall |j:int| 0 <= j < i ==> ({
                 let (l,r) = #[trigger] g[j];
                 0 < l < n+j && 0 < r < n+j &&
-                w[n+j] == !(w[l as int] && w[r as int])
+                w[n+j] == !(w[l as int] & w[r as int])
             }),
         decreases g.len() - i,
     {
         let (l,r) = g[i];
         if l==0 || r==0 || l>=w.len() || r>=w.len() {return false;}
-        let bit = !(w[l] && w[r]);
+        let bit = !(w[l] & w[r]);
         w.push(bit);
         i += 1;
     }

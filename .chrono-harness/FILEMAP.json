@@ -948,6 +948,28 @@
       ]
     },
     {
+      "path": "src/checkpoints.rs",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        { "kind": "test-execution", "to": "test:science-tests" },
+        { "kind": "runtime-input", "to": "project:science-universe" },
+        { "kind": "test-execution", "to": "test:rust-proof-policy-tests" }
+      ]
+    },
+    {
+      "path": "src/native.rs",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        { "kind": "test-execution", "to": "test:science-tests" },
+        { "kind": "runtime-input", "to": "project:science-universe" },
+        { "kind": "test-execution", "to": "test:rust-proof-policy-tests" }
+      ]
+    },
+    {
       "path": "src/trace.rs",
       "owner": "science-universe",
       "surface": "product",

@@ -159,6 +159,58 @@ guards. Both this run and the native run must match the checkpoint replay.
 Verus covers NAND evaluation, prior-wire references and each decoded
 transition. The pin selection, decoding and wire-to-register mapping remain trusted.
 
+## One billion transfers
+
+The separate long run uses the same build prerequisites as the four packages.
+Run from the repository root. Both commands exit nonzero on failure.
+
+```sh
+cargo run --locked --release -- checkpoints
+cargo run --locked --release -- verify-checkpoints
+```
+
+The builder compiles `transfer3.omega` with the pinned compiler, checks
+the generated Rust module with Verus and calls it once per attempt.
+The next input comes from that reply. Starting at [400000003,599999997,0],
+try 5/2 first and 5/3 only after a miss. At time 400000000 three units
+remain in the first register. The next 10000 hits take 19997 attempts.
+Two final misses leave [0,0,1000000000] unchanged.
+
+Transfer all six files under `target/checkpoints/` to the verifier.
+`checkpoints.bin` holds 100001 rows of four little-endian u64 words
+[time,e2,e3,e5], from zero through one billion in steps of 10000 hits.
+Two [rule,hit,e2,e3,e5] rows record the final misses. One last u64
+records the attempt count. Missing, changed or extra bytes fail replay.
+The other files are `transfer3.omega`, `transfer3.ocirc`, `transfer3.witness`,
+`transfer3.lrat` and `outputs.json` with the active, result and fallback wires.
+
+Verification builds the pinned L0 checker without omegalang or a solver.
+It matches the source, checks pinned hashes and the exact nine-word input,
+and verifies one LRAT certificate for the step circuit. It replays every
+attempt in priority order from the fixed start, comparing checkpoints and
+the halt. Separately, it evaluates every NAND on every input, packing up to
+64 inputs per word. The five groups contain 400000003 first-rule hits,
+599999997 first-rule misses before second-rule hits, 599999997 second-rule
+hits and the two final misses. Each live column must pass the input filter,
+clear the violation wire and match the guard and all output bits.
+
+Verus covers ordered transitions, interval counts and conservation, both
+halt guards, gate references and single-bit independence. Source generation,
+the compiler, I/O, hashing, packing, group coverage and scheduling remain
+outside these proofs. Checkpoints do not attest which executable ran.
+The long run produces no per-attempt MMB or LRAT. The existing `build`
+and `verify` commands retain the 10000 limit and segmented proofs.
+
+Two local release runs for [#91](https://github.com/the-omega-institute/omegammX/issues/91)
+produced six byte-identical files totaling 3269024 bytes before compression.
+Elapsed seconds below cover each phase separately. The circuit phase used
+12 workers to evaluate 9162 gates on all 1599999999 attempts.
+
+| Run | Native including writes | Sequential replay | Circuit |
+| --- | ---: | ---: | ---: |
+| First | 10.706 | 6.375 | 27.169 |
+| Final | 22.210 | 9.268 | 50.816 |
+
 ## Geometry and finite observations
 
 [Axis cycling](packages/mm3_octarcon/cycle_axes.omega) takes three

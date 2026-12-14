@@ -73,6 +73,16 @@
             "finite.toml"
           ]
         },
+        "checkpoints": {
+          "operation": "build.checkpoints",
+          "tool": "cargo",
+          "argv": ["run", "--locked", "--release", "--", "checkpoints"]
+        },
+        "verify-checkpoints": {
+          "operation": "verify.checkpoints",
+          "tool": "cargo",
+          "argv": ["run", "--locked", "--release", "--", "verify-checkpoints"]
+        },
         "prove": {
           "operation": "verify.decision",
           "tool": "verus",
