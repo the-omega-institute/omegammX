@@ -158,6 +158,51 @@ fn packed_miss_rejects_wrong_wires_and_the_last_live_column() {
 }
 
 #[test]
+fn interval_keeps_raw_pairs_and_rejects_each_wrong_component() {
+    use court::decision::valid_interval;
+    for (x, out) in [
+        ([1, 3, 1, 2, 0], [1, 3, 2, 5]),
+        ([1, 3, 1, 2, 1], [2, 5, 1, 2]),
+        ([1, 3, 2, 5, 1], [3, 8, 2, 5]),
+        ([1, 2, 2, 4, 0], [1, 2, 3, 6]),
+        ([0, 1, 0, 127, 1], [0, 128, 0, 127]),
+        ([0, 1, 127, 1, 0], [0, 1, 127, 2]),
+        ([127, 127, 127, 127, 1], [254, 254, 127, 127]),
+        ([1, 2, 1, 3, 0], [1, 2, 2, 5]),
+    ] {
+        assert!(valid_interval(x, true, out));
+        assert!(!valid_interval(x, false, out));
+        for i in 0..4 {
+            let mut wrong = out;
+            wrong[i] ^= 1;
+            assert!(!valid_interval(x, true, wrong));
+        }
+    }
+}
+
+#[test]
+fn interval_rejects_invalid_input_even_with_matching_sums() {
+    use court::decision::valid_interval;
+    for [a, b, c, d, side] in [
+        [1, 0, 1, 2, 1],
+        [1, 3, 1, 0, 1],
+        [128, 1, 0, 1, 1],
+        [0, 128, 1, 1, 1],
+        [1, 1, 128, 1, 1],
+        [1, 1, 0, 128, 1],
+        [1, 3, 1, 2, 2],
+        [1, 3, 1, 2, u64::MAX],
+    ] {
+        assert!(!valid_interval(
+            [a, b, c, d, side],
+            true,
+            [a + c, b + d, c, d]
+        ));
+    }
+    assert!(!valid_interval([u64::MAX, 1, 1, 1, 1], true, [0, 2, 1, 1]));
+}
+
+#[test]
 fn mediant_checks_each_order_against_the_sum() {
     use court::decision::mediant_lane;
     assert!(mediant_lane(0, 127, 127, 127));
@@ -915,8 +960,14 @@ fn driver_output_requires_every_table_row_and_eof() {
     use std::fmt::Write;
     let trace = Trace::from_checkpoints(&[[0, 1, 0, 0], [1, 0, 0, 1]]).unwrap();
     let mut data = "true [1]\ntrue [1]\n".to_owned();
-    for pair in [[2, 5], [127, 128], [254, 128], [5, 254]] {
+    for (pair, left, right) in [
+        ([2, 5], [1, 3, 2, 5], [2, 5, 1, 2]),
+        ([127, 128], [0, 1, 127, 128], [127, 128, 127, 127]),
+        ([254, 128], [127, 127, 254, 128], [254, 128, 127, 1]),
+        ([5, 254], [2, 127, 5, 254], [5, 254, 3, 127]),
+    ] {
         writeln!(data, "true {pair:?}\ntrue {pair:?}").unwrap();
+        writeln!(data, "true {left:?}\ntrue {right:?}").unwrap();
     }
     data.push_str("true [3]\ntrue [1]\ntrue [2]\n");
     let expected = reference_table();
@@ -932,6 +983,9 @@ fn driver_output_requires_every_table_row_and_eof() {
     reject(data.strip_prefix("true [1]\n").unwrap());
     reject(&format!("true [1]\n{data}"));
     reject(&data.replacen("true [2, 5]", "false [2, 5]", 1));
+    reject(&data.replacen("true [1, 3, 2, 5]", "false [1, 3, 2, 5]", 1));
+    reject(&data.replacen("[1, 3, 2, 5]", "[2, 5, 1, 2]", 1));
+    reject(&data.replacen("[2, 5, 1, 2]", "[2, 5, 1, 3]", 1));
     reject(&data.replacen("true [3]", "true [1]", 1));
     reject(&data.replacen("false [0]", "false [1]", 1));
     reject(data.strip_suffix("true [0]\n").unwrap());
