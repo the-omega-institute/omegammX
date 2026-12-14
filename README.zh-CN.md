@@ -19,6 +19,10 @@ assert_eq!(omega_mediant([127; 4]), (true, [254, 254]));
 
 [运算实现](src/decision.rs) 处理 1 至 8 位的非负有理数。除法每次减小余数，连分数每次减小除数，素数整除每次减小正整数。12/8 的连分数是 [1, 2]，2 进赋值为 -1。零没有有限赋值，合数底数会被拒绝。穷举表覆盖这个有限输入域，MM0 证书只核验编译器记录的具体转换。
 
+## Chrono Harness
+
+本次 [Chrono Harness 升级](https://github.com/the-omega-institute/omegamm0/issues/23) 仅涉及三个仓库。本仓 `omegammX` 提供科学包，[omegalang](https://github.com/the-omega-institute/omegalang) 编译这些包，[omegamm0](https://github.com/the-omega-institute/omegamm0) 独立核验证书。[工具配置](.chrono-harness/template-answers.yml) 为本地和 CI 检查固定了 Copier 0.2.0 和 Runner 0.1.50。[Omega.toml](Omega.toml) 中的编译器和内核版本保持不变。
+
 ## 本地复核
 
 内核采用零公理。每条公开 MM0 声明都以预期观测为前提，核对某个见证或轨迹步骤的定义展开。`_sound` 只覆盖该实例。程序的静态检查和差分样本是独立证据，不能推出所有输入下的全称定理。
