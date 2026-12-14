@@ -30,6 +30,29 @@ assert_eq!(omega_mediant([0, 1, 0, 1]), (true, [0, 2]));
 assert_eq!(omega_mediant([127; 4]), (true, [254, 254]));
 ```
 
+[interval_step](packages/mm1_arith/interval_step.omega) takes the same two
+pairs and one direction bit. For ordered endpoints `a/b <= c/d`, let
+`m = (a+c)/(b+d)`. Direction 0 returns `[a/b, m]` and 1 returns `[m, c/d]`.
+For reversed inputs the same component formulas apply without an interval
+interpretation. Each call takes one user-selected step. It makes no claim
+of best approximation. Reuse the four raw outputs only while each still
+fits the input bound of 127. Invalid inputs, including a direction above 1,
+fail the generated Rust assertion and are excluded by the circuit filter.
+
+```rust
+use omega_science::omega_interval_step;
+assert_eq!(omega_interval_step([1, 3, 1, 2, 0]), (true, [1, 3, 2, 5]));
+assert_eq!(omega_interval_step([1, 3, 1, 2, 1]), (true, [2, 5, 1, 2]));
+```
+
+During `build`, Verus checks the generated function against the independent
+[integer formulas](src/decision.rs) for every legal input. Both adjacent
+determinants `b*(a+c) - a*(b+d)` and `(b+d)*c - (a+c)*d` equal `b*c - a*d`.
+A positive value puts the mediant strictly inside. Zero means all three
+fractions are equal. The build also checks both directions on four native
+input pairs. The separate verifier checks the pinned circuit, witness
+and LRAT certificate. The circuit reflects the compiler's translation.
+
 [rat_step](packages/mm1_arith/rat_step.omega) implements one guarded subtraction.
 The build executes the generated Rust over all 65,280 pairs of an 8-bit
 unsigned dividend and a nonzero 8-bit divisor. In `rat_step.bin`, row

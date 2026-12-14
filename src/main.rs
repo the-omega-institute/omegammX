@@ -122,7 +122,7 @@ fn compiler(work: &Path, lock: &Lock) -> Result<(PathBuf, std::ffi::OsString)> {
     Ok((lang.join("target/release/omegalang"), path))
 }
 
-// verus-boundary bc98d9c69865c84d7fb01815bd3629d0ac99fbf06363f81301a462b85ada5ca3 Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
+// verus-boundary 3a66410aaedc56e2e4a2438ae58f128f645dcf473fc90adb67e9385c3f78a37b Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let (lang, path) = compiler(work, lock)?;
     let packages = lock
@@ -150,13 +150,17 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     fs::create_dir_all(cargo.join("src"))?;
     let library = cargo.join("src/lib.rs");
     fs::rename(out.join("module.rs"), &library)?;
+    let proof = out.join("decision.rs");
+    fs::copy("src/decision.rs", &proof)?;
     run(Command::new(".chrono-harness/bin/verus")
         .args([
             "--crate-type=lib",
             "--no-cheating",
             "--no-external-by-default",
+            "--cfg",
+            "omega_generated",
         ])
-        .arg(&library))?;
+        .arg(&proof))?;
     let driver = fs::read_to_string(out.join("driver.rs"))?;
     fs::write(
         cargo.join("src/main.rs"),
@@ -302,7 +306,7 @@ const PAIRS: [[u8; 4]; 4] = [
     [2, 127, 3, 127],
 ];
 
-// verus-boundary 36b34679fc8374e6e6aa05d028d0eb12995e2d83fc6f3761126b4f12f6addbde Stream native observations and driver requests to files and publish after both successful exits
+// verus-boundary 7d85a07ffca7d2f9761716f1fd9bc84ae45a3db8b7438859b0da485c04f7fddd Stream native observations and driver requests to files and publish after both successful exits
 fn write_tables(
     work: &Path,
     names: &[String],
@@ -326,6 +330,10 @@ fn write_tables(
         .iter()
         .position(|name| name == "mediant")
         .ok_or("missing mediant")?;
+    let interval = names
+        .iter()
+        .position(|name| name == "interval_step")
+        .ok_or("missing interval_step")?;
     let mut archive = tempfile::NamedTempFile::new_in(dest)?;
     let mut input = tempfile::tempfile_in(work)?;
     let mut child = Command::new(native)
@@ -345,6 +353,9 @@ fn write_tables(
         for [a, b, c, d] in PAIRS {
             writeln!(stream, "{mediant} {a} {b} {c} {d}")?;
             writeln!(stream, "{mediant} {c} {d} {a} {b}")?;
+            for side in 0..=1 {
+                writeln!(stream, "{interval} {a} {b} {c} {d} {side}")?;
+            }
         }
         for axis in 1..=3 {
             writeln!(stream, "{clock} {axis}")?;
@@ -374,13 +385,13 @@ fn write_tables(
     archive.persist(dest.join("native_trace.json"))?;
     println!("Verified exponent total {sum} at {states} native states");
     println!(
-        "Verified mediant symmetry for {} native input pairs",
+        "Verified mediant symmetry and both interval_step directions for {} native input pairs",
         PAIRS.len()
     );
     Ok(())
 }
 
-// verus-boundary 3c68c24e4f972a5dcb6427b577840cf13020a0e0bb8cb48b48e968f0e517a25c Decode exactly the requested table rows and stream validated rat_step bytes
+// verus-boundary 5ee2a72ff64e1e169b705d5b0639d53b133a342521bf8b26b73fa1699b8e2494 Decode exactly the requested table rows and stream validated rat_step bytes
 pub fn read_tables(
     trace: &trace::Trace,
     states: usize,
@@ -395,6 +406,13 @@ pub fn read_tables(
         if !ab || !ba || !decision::mediant_lane(a, c, p, r) || !decision::mediant_lane(b, d, q, s)
         {
             return Err("invalid mediant or swapped input result".into());
+        }
+        for side in 0..=1 {
+            let (active, result) = trace::reply(&mut output, &mut line)?;
+            let x = [a, b, c, d, side].map(u64::from);
+            if !decision::valid_interval(x, active, result) {
+                return Err(format!("invalid interval_step output for {x:?}").into());
+            }
         }
     }
     let mut clock = [0; 6];

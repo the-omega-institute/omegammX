@@ -1,0 +1,15 @@
+module mm1::interval;
+
+fn interval_step(a: Reg[2,8], b: Reg[2,8], side: Nat[1]) -> Reg[4,8]
+    witness(a=[1,3],b=[1,2],side=0)
+    requires a[0] <= 127 && 1 <= a[1] && a[1] <= 127
+          && b[0] <= 127 && 1 <= b[1] && b[1] <= 127 && side <= 1
+    ensures result[0] == select(side <= 0, a[0], a[0] + b[0])
+         && result[1] == select(side <= 0, a[1], a[1] + b[1])
+         && result[2] == select(side <= 0, a[0] + b[0], b[0])
+         && result[3] == select(side <= 0, a[1] + b[1], b[1])
+{
+    let m = a + b;
+    return [select(side <= 0, a[0], m[0]), select(side <= 0, a[1], m[1]),
+            select(side <= 0, m[0], b[0]), select(side <= 0, m[1], b[1])];
+}

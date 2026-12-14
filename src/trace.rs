@@ -10,7 +10,7 @@ use std::io::{BufRead, Read};
 
 use decision::Observation;
 
-/// The largest generated reply is a flag and three decimal u64s (under 80 bytes).
+/// A flag and up to four decimal u64s fit within 128 bytes.
 // verus-boundary 731703475ab77b04f2d0186229582e87179e12f66c39a7492e53f22c447ecdd6 Bound a complete driver line before decoding its flag and fixed-size JSON array
 pub(super) fn reply<T: serde::de::DeserializeOwned>(
     output: &mut impl BufRead,

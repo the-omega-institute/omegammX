@@ -15,6 +15,16 @@ assert_eq!(omega_mediant([0, 1, 0, 1]), (true, [0, 2]));
 assert_eq!(omega_mediant([127; 4]), (true, [254, 254]));
 ```
 
+[interval_step](packages/mm1_arith/interval_step.omega) 沿用同样的两组分数，另加一个方向位。端点有序时，设 `a/b <= c/d`，中介分数为 `m = (a+c)/(b+d)`。方向 0 返回 `[a/b, m]`，方向 1 返回 `[m, c/d]`。逆序输入仍按分量计算，不作区间解释。调用者每次只指定一步，不保证得到最佳逼近。四个原始输出均不超过 127 时才可继续作为输入。方向大于 1 等非法输入会触发生成的 Rust 断言，电路也会将其排除。
+
+```rust
+use omega_science::omega_interval_step;
+assert_eq!(omega_interval_step([1, 3, 1, 2, 0]), (true, [1, 3, 2, 5]));
+assert_eq!(omega_interval_step([1, 3, 1, 2, 1]), (true, [2, 5, 1, 2]));
+```
+
+`build` 用 Verus 对每组合法输入证明生成函数符合[独立整数公式](src/decision.rs)。两个相邻行列式 `b*(a+c) - a*(b+d)` 和 `(b+d)*c - (a+c)*d` 均等于 `b*c - a*d`。该值为正时，中介分数严格位于两端之间。该值为零时，三个分数相等。构建还用四组输入逐一核对原生函数的两个方向。独立验证器检查锁定的电路、见证和 LRAT 证书。源码到电路的翻译仍依赖编译器。
+
 [rat_step](packages/mm1_arith/rat_step.omega) 实现一次带条件的减法。构建时使用生成的 Rust 跑完 8 位非负被除数和非零除数的全部 65,280 对组合。`rat_step.bin` 中第 `255*x + d - 1` 行的两个字节记录执行标志和新被除数。独立验证器逐行复核后才使用这张表。
 
 [运算实现](src/decision.rs) 处理 1 至 8 位的非负有理数。除法每次减小余数，连分数每次减小除数，素数整除每次减小正整数。12/8 的连分数是 [1, 2]，2 进赋值为 -1。零没有有限赋值，合数底数会被拒绝。穷举表覆盖这个有限输入域，MM0 证书只核验编译器记录的具体转换。

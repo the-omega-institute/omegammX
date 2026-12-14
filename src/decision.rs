@@ -5,6 +5,11 @@ use vstd::prelude::verus;
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
+// Only the production build has the freshly emitted library beside this file.
+#[cfg(omega_generated)]
+#[path = "cargo_ws/src/lib.rs"]
+mod generated;
+
 verus! {
 
 pub const SEGMENT: usize = 256;
@@ -70,6 +75,59 @@ pub fn mediant_lane(a: u8, b: u8, ab: u8, ba: u8) -> (yes: bool)
     ensures yes == (ab == a + b && ba == b + a),
 {
     ab as u16 == a as u16 + b as u16 && ab == ba
+}
+
+/// Both subintervals have the original signed cross difference. Its sign
+/// distinguishes strict order, equal values and reversed inputs.
+pub fn valid_interval(x: [u64; 5], active: bool, y: [u64; 4]) -> (ok: bool)
+    ensures
+        ok == (active && x[0] <= 127 && 1 <= x[1] <= 127 && x[2] <= 127 &&
+            1 <= x[3] <= 127 && x[4] <= 1 &&
+            if x[4] == 0 {
+                y[0] == x[0] && y[1] == x[1] &&
+                y[2] == x[0] + x[2] && y[3] == x[1] + x[3]
+            } else {
+                y[0] == x[0] + x[2] && y[1] == x[1] + x[3] &&
+                y[2] == x[2] && y[3] == x[3]
+            }),
+        ok ==> {
+            let a = x[0] as int;
+            let b = x[1] as int;
+            let c = x[2] as int;
+            let d = x[3] as int;
+            let delta = b*c - a*d;
+            &&& y[0] <= 254 && 1 <= y[1] <= 254 && y[2] <= 254 && 1 <= y[3] <= 254
+            &&& y[1]*y[2] - y[0]*y[3] == delta
+            &&& b*(a+c) - a*(b+d) == delta
+            &&& (b+d)*c - (a+c)*d == delta
+            &&& (a*d < b*c ==> a*(b+d) < b*(a+c) && (a+c)*d < (b+d)*c)
+            &&& (a*d == b*c ==> a*(b+d) == b*(a+c) && (a+c)*d == (b+d)*c)
+        },
+{
+    let [a, b, c, d, side] = x;
+    if !active || a > 127 || b == 0 || b > 127 || c > 127 || d == 0 || d > 127 || side > 1 {
+        return false;
+    }
+    proof {
+        assert(b*(a+c) - a*(b+d) == b*c - a*d) by(nonlinear_arith);
+        assert((b+d)*c - (a+c)*d == b*c - a*d) by(nonlinear_arith);
+    }
+    if side == 0 {
+        y[0] == a && y[1] == b && y[2] == a+c && y[3] == b+d
+    } else {
+        y[0] == a+c && y[1] == b+d && y[2] == c && y[3] == d
+    }
+}
+
+/// Check the emitted function against the independent decision for every legal input.
+#[cfg(verus_keep_ghost)]
+#[cfg(omega_generated)]
+pub fn check_generated_interval(x: [u64; 5]) -> (ok: bool)
+    requires x[0] <= 127, 1 <= x[1] <= 127, x[2] <= 127, 1 <= x[3] <= 127, x[4] <= 1,
+    ensures ok,
+{
+    let (active, y) = generated::omega_interval_step(x);
+    valid_interval(x, active, y)
 }
 
 pub fn preserved(previous: &str, current: Option<&str>) -> (yes: bool)
