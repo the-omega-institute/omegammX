@@ -2,11 +2,28 @@
 //! stream independently of the compiler. Both sides read only the checkpoints.
 use super::{Result, decision};
 use serde::de::{Error, SeqAccess, Visitor};
+use serde::ser::{SerializeSeq, Serializer};
 use serde::{Deserialize, Deserializer, Serialize};
 use sha2::{Digest, Sha256};
 use std::fmt::Write;
+use std::io::{BufRead, Read};
 
 use decision::Observation;
+
+/// The largest generated reply is a flag and three decimal u64s (under 80 bytes).
+// verus-boundary 731703475ab77b04f2d0186229582e87179e12f66c39a7492e53f22c447ecdd6 Bound a complete driver line before decoding its flag and fixed-size JSON array
+pub(super) fn reply<T: serde::de::DeserializeOwned>(
+    output: &mut impl BufRead,
+    line: &mut String,
+) -> Result<(bool, T)> {
+    line.clear();
+    let n = output.take(129).read_line(line)?;
+    if n > 128 || !line.ends_with('\n') {
+        return Err("incomplete or oversized driver response".into());
+    }
+    let (flag, values) = line.split_once(' ').ok_or("missing driver result")?;
+    Ok((flag.parse()?, serde_json::from_str(values)?))
+}
 
 #[derive(Deserialize, Serialize)]
 struct Outputs {
@@ -144,29 +161,48 @@ impl Trace {
         Ok(())
     }
 
-    // verus-boundary 355ff948ec68aec45cfb6f948985941f05818140da9520ab191bb4d12abcc816 Drive the generated line protocol and decode its three-register responses
+    // verus-boundary 8bbc15fe6851231508ccf25b4dbe4e06c77377b183cf4eae7850a70f2915118f Stream check_attempt observations to JSON and queue exponent queries for the initial state and hits
     pub fn drive(
         &self,
         mut input: impl std::io::Write,
-        mut output: impl std::io::BufRead,
-    ) -> Result<Vec<Observation>> {
+        mut output: impl BufRead,
+        mut archive: impl std::io::Write,
+        total: usize,
+        mut queries: impl std::io::Write,
+    ) -> Result<usize> {
+        let sum = decision::exponent_sum(self.initial).ok_or("invalid initial state")?;
+        let mut states = 0;
+        let mut query = |s: [u64; 3]| -> Result<()> {
+            if decision::exponent_sum(s) != Some(sum) {
+                return Err(format!("exponent total mismatch at state {states}").into());
+            }
+            let [a, b, c] = s;
+            writeln!(queries, "{total} {a} {b} {c} 0 0 0 0 0")?;
+            states += 1;
+            Ok(())
+        };
         let mut state = self.initial;
+        query(state)?;
         let mut rule = 0;
-        let mut rows = Vec::new();
-        let mut reply = String::new();
-        for _ in 0..self.inputs().len() {
+        let count = self.inputs().len();
+        let mut encoder = serde_json::Serializer::new(&mut archive);
+        let mut rows = encoder.serialize_seq(Some(count))?;
+        let mut line = String::new();
+        for i in 0..count {
             let [a, b, c] = state;
             let [d, e] = if rule == 0 { [1, 0] } else { [0, 1] };
             writeln!(input, "0 {a} {b} {c} {d} {e} 0 0 0 1")?;
             input.flush()?;
-            reply.clear();
-            output.read_line(&mut reply)?;
-            let (flag, values) = reply.split_once(' ').ok_or("missing native state")?;
-            let hit = flag.parse::<bool>()?;
-            state = serde_json::from_str(values)?;
-            rows.push((rule, hit, state));
-            if !hit && rule == 1 {
-                break;
+            let (hit, after) =
+                reply(&mut output, &mut line).map_err(|e| format!("native attempt {i}: {e}"))?;
+            let row = (rule, hit, after);
+            if !decision::check_attempt(self.initial, i, row) {
+                return Err(format!("native attempt {i} differs from replay").into());
+            }
+            rows.serialize_element(&row)?;
+            state = after;
+            if hit {
+                query(state)?;
             }
             rule = usize::from(!hit);
         }
@@ -174,8 +210,10 @@ impl Trace {
         if !output.fill_buf()?.is_empty() {
             return Err("extra native response".into());
         }
-        self.check_native(&rows)?;
-        Ok(rows)
+        rows.end()?;
+        archive.flush()?;
+        queries.flush()?;
+        Ok(states)
     }
 
     // verus-boundary 5f7b380d07ae898529e57beb4cc79e30fbb2ef3b14e83e6ec817a3f9f9a235e6 Pass decoded native observations and initial registers to ordered_run
@@ -186,35 +224,18 @@ impl Trace {
         Ok(())
     }
 
-    /// The initial state and each successful transition appear once.
-    // verus-boundary e4572317a6ced908fa81b2416e3d8e262ea6696099180062d4773dcbbb34f950 Encode the starting point and native hits for the eight-slot driver protocol
-    pub fn write_totals(
-        &self,
-        attempts: &[Observation],
-        id: usize,
-        mut input: impl std::io::Write,
-    ) -> Result<Vec<[u64; 3]>> {
-        let mut states = vec![self.initial];
-        states.extend(attempts.iter().filter(|row| row.1).map(|row| row.2));
-        for [a, b, c] in &states {
-            writeln!(input, "{id} {a} {b} {c} 0 0 0 0 0")?;
-        }
-        Ok(states)
-    }
-
-    // verus-boundary 2c375ff234ad38acbb9dd73b133299b529ba62d32671ea90ae927658162b5277 Match JSON responses with states and compare against decision::exponent_sum
-    pub fn read_totals(&self, states: &[[u64; 3]], lines: &mut std::str::Lines<'_>) -> Result<u64> {
+    /// Each queued state was already checked against the same initial sum in drive.
+    // verus-boundary 3aef2fb197996964fdd6753d42bfdbab4b6b34e49dd04dfea52e9c103f83593c Match each queued query to one active reply equal to the initial exponent_sum
+    pub fn read_totals(&self, states: usize, output: &mut impl BufRead) -> Result<u64> {
         let initial = decision::exponent_sum(self.initial).ok_or("invalid initial state")?;
-        if states.len() as u64 != self.initial[0] + self.initial[1] + 1 {
+        if states as u64 != self.initial[0] + self.initial[1] + 1 {
             return Err("wrong number of states".into());
         }
-        for (i, &state) in states.iter().enumerate() {
-            let record = lines
-                .next()
-                .and_then(|line| line.strip_prefix("true "))
-                .ok_or("missing or inactive exponent_total result")?;
-            let [actual]: [u64; 1] = serde_json::from_str(record)?;
-            if actual != initial || decision::exponent_sum(state) != Some(actual) {
+        let mut line = String::new();
+        for i in 0..states {
+            let (active, [actual]): (bool, [u64; 1]) =
+                reply(output, &mut line).map_err(|e| format!("exponent_total state {i}: {e}"))?;
+            if !active || actual != initial {
                 return Err(format!("exponent total mismatch at state {i}").into());
             }
         }

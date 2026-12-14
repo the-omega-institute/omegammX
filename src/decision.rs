@@ -406,6 +406,20 @@ pub fn replay(records: &[[u64; 4]]) -> (ok: bool)
         }
     }
 }
+/// The builder checks each row before writing the two certificate bytes.
+pub fn valid_rat_row(i: usize, take: u8, digit: u8) -> (ok: bool)
+    ensures ok == (i < 65280 && if i / 255 >= i % 255 + 1 {
+        take == 1 && digit + (i % 255 + 1) == i / 255
+    } else { take == 0 && digit == i / 255 }),
+{
+    if i >= 65280 { return false; }
+    let x = i / 255;
+    let d = i % 255 + 1;
+    if x >= d {
+        take == 1 && digit as usize + d == x
+    } else { take == 0 && digit as usize == x }
+}
+
 // The certificate contains two bytes per input, in (dividend, divisor) order.
 pub fn valid_table(rows: &[u8]) -> (ok: bool)
     ensures ok ==> rows.len() == 130560 &&
@@ -424,13 +438,7 @@ pub fn valid_table(rows: &[u8]) -> (ok: bool)
                 } else { rows[2*j] == 0 && rows[2*j+1] == j / 255 }),
         decreases 65280-i,
     {
-        let x = i / 255;
-        let d = i % 255 + 1;
-        let take = rows[2*i];
-        let y = rows[2*i+1] as usize;
-        if x >= d {
-            if take != 1 || y + d != x { return false; }
-        } else if take != 0 || y != x { return false; }
+        if !valid_rat_row(i, rows[2*i], rows[2*i+1]) { return false; }
         i += 1;
     }
     true

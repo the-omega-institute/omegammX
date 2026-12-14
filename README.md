@@ -140,8 +140,13 @@ The verifier reads one native record at a time. Given a zero-based index
 rule `(i - a) % 2`. With `[1,127,0]`, the first group ends on a miss
 at index 255. The next group must start at index 256 on rule 1 in
 `[0,0,128]`. Restarting at rule 0 would repeat the preceding miss.
-File encoding and I/O remain outside the proof. The build still keeps
-native observations for the exponent totals and writes all certificates.
+File encoding and I/O remain outside the proof. The build checks each
+native reply before appending it to the JSON array. It queues the initial
+state and each hit in a temporary driver input file, checking each sum
+against the initial total. It then checks one driver reply per queued
+state and writes the arithmetic table row by row. Both drivers must exit
+successfully. Replies are limited to 128 bytes per line. The temporary
+input and the archived records and certificates still grow with the run.
 
 The same trace now includes `discovery_trace.ocirc`, `.witness` and `.lrat`.
 All attempts use one three-register circuit and the first input. The isolated
