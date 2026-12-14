@@ -126,6 +126,30 @@ fn finite_pins_reject_another_valid_witness_or_vacuous_circuit() {
 }
 
 #[test]
+fn multiword_pins_preserve_unsigned_words_and_order() {
+    use court::finite::{Pin, bind};
+    use sha2::{Digest, Sha256};
+    let circuit = *b"OC01\0\x01\0\0\x02\0\x01\0";
+    let pin: Pin = toml::from_str(&format!(
+        r#"
+        source="example.omega"
+        source_sha256="unused"
+        inputs=[18446744073709551615,0,1,0]
+        circuit_sha256="{:x}"
+    "#,
+        Sha256::digest(circuit)
+    ))
+    .unwrap();
+    let restored: Pin = toml::from_str(&toml::to_string(&pin).unwrap()).unwrap();
+    let mut bytes = [0; 32];
+    bytes[..8].fill(255);
+    bytes[16] = 1;
+    bind(&restored, &circuit, &bytes).unwrap();
+    bytes[..16].rotate_left(8);
+    assert!(bind(&restored, &circuit, &bytes).is_err());
+}
+
+#[test]
 fn previous_pins_admit_only_additions() {
     use court::finite::{Pins, history};
     let text = include_str!("../finite.toml");

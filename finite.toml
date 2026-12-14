@@ -53,3 +53,15 @@ circuit_sha256 = "3747346458260e4927deb8cf31bedb1a648a32c194fd890e7cbb6328e82928
 source = "packages/mm3_octarcon/reflect.omega"
 source_sha256 = "9da7ad3112cc1924b20aff456fe122d5d718be6afe107d945359ef4344a824b9"
 inputs = [3, 10]
+
+[translate]
+circuit_sha256 = "d93c69a23e4e47bdc6b4c49f6a9a00beef167994c2e8c31b66f95b6ce48a7c98"
+source = "packages/mm3_octarcon/translation.omega"
+source_sha256 = "8123066a2ded6fa2898dab22ac2d371e82f93c0532cb9fc632f4e2a373e0a725"
+inputs = [18446744073709551615, 0, 1, 0]
+
+[retreat]
+circuit_sha256 = "22190e2e9e0855f5a6c952faba87cf83fe9891fe2da846b695cdc0ca163f5fa4"
+source = "packages/mm3_octarcon/translation.omega"
+source_sha256 = "8123066a2ded6fa2898dab22ac2d371e82f93c0532cb9fc632f4e2a373e0a725"
+inputs = [0, 0, 0, 1, 1, 0, 0, 0]
