@@ -1,0 +1,9 @@
+module mm3::octarcon;
+
+fn cycle_axes(p: Reg[3,8]) -> Reg[3,8]
+    witness(p=[1,2,3])
+    requires forall i in 0..3 => p[i] <= 255
+    ensures result[0] == p[1] && result[1] == p[2] && result[2] == p[0]
+{
+    return [p[1], p[2], p[0]];
+}

@@ -67,6 +67,18 @@
     "signature": "theorem clock_gap_witness: $ claim ( b0 ( b0 n0 ) ) $ > $ claim ( s110 ( s110 n0 dead ) dead ) $;",
     "uses": []
   },
+  "cycle_axes_sound": {
+    "signature": "theorem cycle_axes_sound: $ claim ( b0 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "cycle_axes_trace1": {
+    "signature": "theorem cycle_axes_trace1: $ claim ( b1 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "cycle_axes_witness": {
+    "signature": "theorem cycle_axes_witness: $ claim ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
   "mediant_sound": {
     "signature": "theorem mediant_sound: $ claim ( b0 ( b1 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
     "uses": []

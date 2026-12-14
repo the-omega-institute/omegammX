@@ -1,6 +1,6 @@
 # Development candidates only. The L0 maintainer controls the release freeze.
 omegamm0 = "d131dda67f0c80c08b9a989790eb2f593ee9ef85"
-omegalang = "7942690bf3f904d797018546bd052566420a4b0e"
+omegalang = "7ff9959b8e906518430a7c92f2fc63549c250b60"
 genesis_sha256 = "b557b10b3fea4c2093cdf047bfd69127f3ec264f77ca9c9c9192e29fb3b9e825"
 mm0_rs = "741fc4ba9b64d1237a641372341aeff2987c45b3"
 mm0_c = "0d414c0bfdaaeb7fea571895127abc1fa5a3d956"
@@ -14,10 +14,11 @@ packages = [
     "packages/mm1_arith/mediant.omega",
     "packages/mm3_octarcon/reflect.omega",
     "packages/mm3_octarcon/translation.omega",
+    "packages/mm3_octarcon/cycle_axes.omega",
 ]
 functions = [
     "add", "transfer", "rat_step", "arc3", "clock_gap", "axis_cost", "mediant",
-    "reflect_b8", "reflect_b16", "translate", "retreat",
+    "reflect_b8", "reflect_b16", "translate", "retreat", "cycle_axes",
 ]
 guarded = ["transfer", "rat_step"]
 

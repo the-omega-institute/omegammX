@@ -8,12 +8,39 @@ use vstd::prelude::*;
 verus! {
 
 pub fn covered(total: u64, cases: u64, nodes: u64, obligations: u64,
-    guarded: bool, active: u64, fallback: u64) -> (yes: bool)
-    ensures yes == (total == 5000 && cases == total && nodes > 0 && obligations >= nodes &&
-        (!guarded || (active > 0 && fallback > 0 && active + fallback == cases))),
+    guarded: bool, active: u64, fallback: u64, cycle: bool) -> (yes: bool)
+    ensures yes == (total == 5000 && cases == total && if cycle {
+        !guarded && nodes == 0 && obligations == 0 && active == cases && fallback == 0
+    } else {
+        nodes > 0 && obligations >= nodes &&
+        (!guarded || (active > 0 && fallback > 0 && active + fallback == cases))
+    }),
 {
-    total == 5000 && cases == total && nodes > 0 && obligations >= nodes &&
+    total == 5000 && cases == total && if cycle {
+        !guarded && nodes == 0 && obligations == 0 && active == cases && fallback == 0
+    } else {
+        nodes > 0 && obligations >= nodes &&
         (!guarded || (active > 0 && fallback > 0 && active < cases && fallback == cases - active))
+    }
+}
+
+/// A directly routed output word must retain all 64 bits in order.
+pub fn lane(wires: &[u16], first: u16) -> (ok: bool)
+    requires first <= 131,
+    ensures ok == (wires.len() == 64 &&
+        forall|i: int| 0 <= i < 64 ==> wires@[i] == first + i),
+{
+    if wires.len() != 64 { return false; }
+    let mut i = 0usize;
+    while i < 64
+        invariant i <= 64, wires.len() == 64, first <= 131,
+            forall|j: int| 0 <= j < i ==> wires@[j] == first + j,
+        decreases 64 - i,
+    {
+        if wires[i] != first + i as u16 { return false; }
+        i += 1;
+    }
+    true
 }
 
 pub fn preserved(previous: &str, current: Option<&str>) -> (yes: bool)

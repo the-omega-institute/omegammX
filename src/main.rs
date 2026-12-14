@@ -46,6 +46,15 @@ struct Coverage {
     obligations: u64,
     active: u64,
     fallback: u64,
+    finite: Option<Outputs>,
+}
+
+#[derive(Deserialize)]
+struct Outputs {
+    input_bits: u16,
+    active: u16,
+    result: Vec<Vec<u16>>,
+    fallback: Vec<Vec<u16>>,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -281,7 +290,7 @@ fn write_tables(work: &Path, names: &[String], dest: &Path) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary 09379e964f1fb59cb327c8f7ae73455739ad151ec6c6d94fa3d0299bcce65f0d Decode compiler JSON into per-function observations for decision::covered
+// verus-boundary 2f0c102a645710638a3815ccb45dfef0235feca0f3468532ba5e8d837ec5955a Decode compiler JSON and select coverage and expected output wires by function name
 pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Result<()> {
     let report: Report = serde_json::from_slice(bytes)?;
     let mut names: BTreeSet<_> = expected.iter().collect();
@@ -289,6 +298,20 @@ pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Re
         return Err("invalid required functions".into());
     }
     for row in report.functions {
+        let cycle = row.name == "cycle_axes";
+        if cycle
+            && !row.finite.is_some_and(|out| {
+                out.input_bits == 192
+                    && out.active == 2
+                    && out.fallback.is_empty()
+                    && out.result.len() == 3
+                    && decision::lane(&out.result[0], 67)
+                    && decision::lane(&out.result[1], 131)
+                    && decision::lane(&out.result[2], 3)
+            })
+        {
+            return Err("invalid axis cycle wiring".into());
+        }
         if !names.remove(&row.name)
             || !decision::covered(
                 report.diff_test,
@@ -298,6 +321,7 @@ pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Re
                 guarded.contains(&row.name),
                 row.active,
                 row.fallback,
+                cycle,
             )
         {
             return Err(format!("invalid differential coverage for {}", row.name).into());
