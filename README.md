@@ -128,14 +128,20 @@ files named after its first zero-based attempt, e.g. `0.mm0`, `0.mm1`,
 15 conversions. Including the 24 initial declarations, a group uses at
 most 3,864 of the kernel's 4,096 slots.
 
-The isolated job derives the exact file list from the checkpoints and
-rejects missing or additional entries. For each group it reconstructs
+The isolated job checks each directory entry and the number of files,
+then opens every required path. For each group it reconstructs
 the MM0 declarations and MM1 operands using global attempt numbers,
 checks the tactic hash and runs both kernels. The native and circuit
 replays continue across group boundaries, even between a miss and the
 next attempted fraction. Verus checks the segment bounds, priority,
 decrease of `e2 + e3` and final state for exponent sums up to 10,000.
-File encoding and I/O remain outside this proof.
+The verifier reads one native record at a time. Given a zero-based index
+`i` and initial state `[a,b,c]`, it checks rule 0 for `i < a`, then
+rule `(i - a) % 2`. With `[1,127,0]`, the first group ends on a miss
+at index 255. The next group must start at index 256 on rule 1 in
+`[0,0,128]`. Restarting at rule 0 would repeat the preceding miss.
+File encoding and I/O remain outside the proof. The build still keeps
+native observations for the exponent totals and writes all certificates.
 
 The same trace now includes `discovery_trace.ocirc`, `.witness` and `.lrat`.
 All attempts use one three-register circuit and the first input. The isolated

@@ -7,6 +7,8 @@ use vstd::prelude::*;
 
 verus! {
 
+pub const SEGMENT: usize = 256;
+
 /// Absolute attempt numbers are never reset between certificates.
 pub fn segment_end(start: usize, total: usize) -> (end: Option<usize>)
     ensures
@@ -17,8 +19,14 @@ pub fn segment_end(start: usize, total: usize) -> (end: Option<usize>)
         end.is_some() ==> 24 + (end.unwrap() - start) * 15 <= 4096,
 {
     if start >= total { None }
-    else if total - start > 256 { Some(start + 256) }
+    else if total - start > SEGMENT { Some(start + SEGMENT) }
     else { Some(total) }
+}
+
+pub fn segment_file(start: usize, total: usize) -> (ok: bool)
+    ensures ok == (start < total && start % 256 == 0),
+{
+    start < total && start % SEGMENT == 0
 }
 
 pub fn covered(total: u64, cases: u64, nodes: u64, obligations: u64,
@@ -169,6 +177,98 @@ pub fn step(s: [u64; 3]) -> (out: Option<(usize, [u64; 3])>)
 /// Rule index, guard result and all three registers after the attempt.
 pub type Observation = (usize, bool, [u64; 3]);
 
+/// The first rule consumes a alone. Each later transfer tries both rules.
+/// At the final pair neither rule fires.
+pub fn attempt_count(start: [u64; 3]) -> (n: usize)
+    ensures n == (if start[0]+start[1]+start[2] <= 10000 {
+        start[0]+2*start[1]+2
+    } else { 0int }),
+{
+    if valid_start(start) { (start[0] + 2 * start[1] + 2) as usize } else { 0 }
+}
+
+pub open spec fn position(start: [u64;3], i: int, s: [u64;3], k: usize) -> bool {
+    &&& 0 <= i < start[0]+2*start[1]+2
+    &&& s[0]+s[1]+s[2] == start[0]+start[1]+start[2] <= 10000
+    &&& if i < start[0] {
+        k == 0 && s[0]+i == start[0] && s[1] == start[1]
+    } else {
+        s[0] == 0 && k <= 1 && i == start[0]+2*(start[1]-s[1])+k
+    }
+}
+
+/// A segment can start at any absolute index, including the second halt guard.
+pub fn attempt_input(start: [u64;3], i: usize) -> (out: Option<([u64;3], usize)>)
+    ensures
+        out.is_some() == (start[0]+start[1]+start[2] <= 10000 &&
+                           i < start[0]+2*start[1]+2),
+        out.is_some() ==> position(start, i as int, out.unwrap().0, out.unwrap().1),
+{
+    if i >= attempt_count(start) { return None; }
+    let [a,b,c] = start;
+    let j = i as u64;
+    if j < a {
+        Some(([a-j,b,c+j], 0))
+    } else {
+        let pairs = (j-a)/2;
+        Some(([0,b-pairs,c+a+pairs], ((j-a)%2) as usize))
+    }
+}
+
+/// The next position is unique, even at a certificate boundary.
+proof fn unique_position(start: [u64;3], i: int, a: [u64;3], p: usize, b: [u64;3], q: usize)
+    requires position(start,i,a,p), position(start,i,b,q),
+    ensures a == b && p == q,
+{
+    assert(a@ == b@);
+}
+
+pub open spec fn transition(s: [u64;3], row: Observation) -> bool {
+    let (rule,hit,after) = row;
+    &&& hit == (if rule == 0 { s[0] > 0 } else { s[1] > 0 })
+    &&& rule == 1 ==> s[0] == 0
+    &&& if hit {
+        &&& after[0] + (if rule == 0 { 1int } else { 0int }) == s[0]
+        &&& after[1] + (if rule == 1 { 1int } else { 0int }) == s[1]
+        &&& after[2] == s[2] + 1
+    } else { after@ == s@ }
+}
+
+/// Check one streamed observation. Every accepted nonterminal result is the
+/// input at the following absolute index. Only the last guard may halt.
+pub fn check_attempt(start: [u64;3], i: usize, row: Observation) -> (ok: bool)
+    ensures ok ==> ({
+        let (k,hit,after) = row;
+        let end = start[0]+2*start[1]+2;
+        &&& start[0]+start[1]+start[2] <= 10000
+        &&& i < end
+        &&& forall |s:[u64;3], r:usize| #[trigger] position(start,i as int,s,r)
+            ==> r == k && transition(s,row)
+        &&& (i+1 == end) == (!hit && k == 1)
+        &&& i+1 < end ==> position(start,i+1,after,if hit { 0usize } else { 1usize })
+        &&& i+1 == end ==> after[0] == 0 && after[1] == 0 &&
+            after[2] == start[0]+start[1]+start[2]
+    }),
+{
+    let Some((s,rule)) = attempt_input(start,i) else { return false; };
+    let (k,hit,observed) = row;
+    if k != rule || hit != (s[rule] > 0) { return false; }
+    let after = if hit {
+        if rule == 0 { [s[0]-1, s[1], s[2]+1] }
+        else { [s[0], s[1]-1, s[2]+1] }
+    } else { s };
+    if after[0] != observed[0] || after[1] != observed[1] || after[2] != observed[2] {
+        return false;
+    }
+    assert(after@ == observed@);
+    assert(transition(s,row));
+    assert forall |b:[u64;3], r:usize| #[trigger] position(start,i as int,b,r)
+        implies r == k && transition(b,row) by {
+        unique_position(start,i as int,s,rule,b,r);
+    }
+    true
+}
+
 /// Wire zero is reserved. Each NAND may use only earlier wire numbers.
 pub fn append_gates(w: &mut Vec<bool>, g: &[(usize,usize)]) -> (ok:bool)
     ensures ok ==> ({
@@ -210,17 +310,11 @@ pub fn append_gates(w: &mut Vec<bool>, g: &[(usize,usize)]) -> (ok:bool)
 pub open spec fn legal_attempt(start: [u64; 3], rows: Seq<Observation>, i: int) -> bool
     recommends 0 <= i < rows.len(),
 {
-    let (rule, hit, after) = rows[i];
+    let rule = rows[i].0;
     let before = if i == 0 { start } else { rows[i-1].2 };
     &&& rule == (if i == 0 || rows[i-1].1 { 0int } else { 1int })
     &&& i == 0 || rows[i-1].1 || rows[i-1].0 == 0
-    &&& hit == (if rule == 0 { before[0] > 0 } else { before[1] > 0 })
-    &&& rule == 1 ==> before[0] == 0
-    &&& if hit {
-        &&& after[0] + (if rule == 0 { 1int } else { 0int }) == before[0]
-        &&& after[1] + (if rule == 1 { 1int } else { 0int }) == before[1]
-        &&& after[2] == before[2] + 1
-    } else { after@ == before@ }
+    &&& transition(before,rows[i])
 }
 
 /// Check the decoded observations without trusting a generated reference log.
@@ -235,39 +329,23 @@ pub fn ordered_run(start: [u64; 3], rows: &[Observation]) -> (ok: bool)
         &&& rows[last].2[2] == start[0] + start[1] + start[2]
     }),
 {
-    if !valid_start(start) || rows.len() != (start[0] + 2 * start[1] + 2) as usize {
+    if rows.len() == 0 || rows.len() != attempt_count(start) {
         return false;
     }
-    let mut s = start;
-    let mut rule = 0usize;
+    assert(position(start,0,start,0));
     let mut i = 0usize;
     while i < rows.len()
         invariant
             i <= rows.len(), rows.len() == start[0] + 2 * start[1] + 2,
-            s[0] + s[1] + s[2] == start[0] + start[1] + start[2] <= 10000,
-            i == 0 ==> s == start && rule == 0,
-            i > 0 ==> s == rows[i-1].2 && (rows[i-1].1 || rows[i-1].0 == 0),
-            i > 0 ==> rule == (if rows[i-1].1 { 0int } else { 1int }),
-            rule <= 1, rule == 1 ==> s[0] == 0,
+            position(start,0,start,0),
+            i > 0 ==> rows[i-1].1 || rows[i-1].0 == 0,
+            i > 0 ==> position(start,i as int,rows[i-1].2,if rows[i-1].1 { 0usize } else { 1usize }),
             forall |j:int| 0 <= j < i ==> #[trigger] legal_attempt(start,rows@,j),
         decreases rows.len() - i,
     {
-        let (k, hit, observed) = rows[i];
-        if k != rule || hit != (s[rule] > 0) { return false; }
-        let after = if hit {
-            if rule == 0 { [s[0]-1, s[1], s[2]+1] }
-            else { [s[0], s[1]-1, s[2]+1] }
-        } else { s };
-        if after[0] != observed[0] || after[1] != observed[1] || after[2] != observed[2] {
-            return false;
-        }
-        assert(after@ == observed@);
-        assert(hit == (if rule == 0 { s[0] > 0 } else { s[1] > 0 }));
-        assert(s == (if i == 0 { start } else { rows[i-1].2 }));
+        if !check_attempt(start,i,rows[i]) { return false; }
         assert(legal_attempt(start,rows@,i as int));
-        if !hit && rule == 1 { return i + 1 == rows.len(); }
-        s = observed;
-        rule = if hit { 0 } else { 1 };
+        if i + 1 == rows.len() { return true; }
         i += 1;
     }
     false

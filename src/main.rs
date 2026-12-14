@@ -95,7 +95,7 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary 7a32502ffa7a8065e402eeddf91d6512e7578bd4bca663e869a5e9b7f46e674c Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
+// verus-boundary fd92520b78a22dc63611693e128165784f2a5cd3d218e9d09ea60e62110146da Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
@@ -210,10 +210,13 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     fs::copy(out.join("proof.mmb"), dest.join("universe.mmb"))?;
     let trace = trace::Trace::from_checkpoints(&lock.checkpoints)?;
     fs::write(work.join("discovery.omega"), &trace.source)?;
-    fs::write(
-        work.join("attempts.json"),
-        serde_json::to_vec(&trace.inputs)?,
+    let mut inputs = std::io::BufWriter::new(fs::File::create(work.join("attempts.json"))?);
+    serde::Serializer::collect_seq(
+        &mut serde_json::Serializer::new(&mut inputs),
+        trace.inputs(),
     )?;
+    std::io::Write::flush(&mut inputs)?;
+    drop(inputs);
     run(Command::new(lang.join("target/release/omegalang"))
         .current_dir(work)
         .env("PATH", path)
@@ -257,7 +260,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let parts = dest.join("discovery_trace");
     fs::create_dir(&parts)?;
     let mut start = 0;
-    while let Some(end) = decision::segment_end(start, trace.inputs.len()) {
+    while let Some(end) = decision::segment_end(start, trace.inputs().len()) {
         let from = dir.join("replay").join(start.to_string());
         for (src, ext) in [
             ("target.mm0", "mm0"),
@@ -460,19 +463,17 @@ pub fn projection(dag: &Dag) -> Result<()> {
 }
 
 // The verifier never builds omegalang or runs files from the compiler artifact.
-// verus-boundary 1d0bac76aaa2d81b8af0c53a5d2295885b91e5b4500c7e9c5da15ea3db27ebc1 Read the arithmetic table and trace records and run both certificate readers
+// verus-boundary 57acbda901267fd282af7d94c4c615d1e9a558326f5068ca67c5c046398f9260 Read the arithmetic table and trace records and run both certificate readers
 fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path, prior: &str) -> Result<()> {
     let dest = Path::new(OUT);
     let trace = trace::Trace::from_checkpoints(&lock.checkpoints)?;
-    let rows: Vec<decision::Observation> =
-        serde_json::from_slice(&fs::read(dest.join("native_trace.json"))?)?;
-    trace.check_native(&rows)?;
+    trace.check_native_reader(fs::File::open(dest.join("native_trace.json"))?)?;
     let coverage = fs::read(dest.join("discovery_trace.json"))?;
     let names = ["transfer3".to_owned()];
     check_report(&coverage, &names, &names)?;
     println!(
         "Replayed {} native rule attempts, including the halt",
-        trace.inputs.len()
+        trace.inputs().len()
     );
     if !decision::valid_clock(&fs::read(dest.join("axis_cost.bin"))?) {
         return Err("invalid axis_cost table".into());
@@ -515,7 +516,7 @@ fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path, prior: &str) 
         .arg(dest.join("discovery_trace.lrat")))?;
     println!(
         "Recomputed {} ordered attempts with the pinned transfer circuit, including both halt guards",
-        trace.inputs.len()
+        trace.inputs().len()
     );
     let official = checkout(work, "digama0/mm0", &lock.mm0_c)?;
     let verifier = work.join("mm0-c");
@@ -542,14 +543,9 @@ fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path, prior: &str) 
     check(&dest.join("universe"))?;
     let parts = dest.join("discovery_trace");
     let prefix = fs::read_to_string(genesis)?;
-    let files = fs::read_dir(&parts)?
-        .map(|entry| entry.map(|e| e.file_name()))
-        .collect::<std::io::Result<BTreeSet<_>>>()?;
-    if files != trace.files() {
-        return Err("missing or unexpected trace certificate files".into());
-    }
+    trace.check_files(fs::read_dir(&parts)?.map(|entry| entry.map(|e| e.file_name())))?;
     let mut start = 0;
-    while let Some(end) = decision::segment_end(start, trace.inputs.len()) {
+    while let Some(end) = decision::segment_end(start, trace.inputs().len()) {
         let stem = parts.join(start.to_string());
         let part = trace.segment(start)?;
         part.bind(
