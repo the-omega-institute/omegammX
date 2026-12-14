@@ -23,19 +23,24 @@ struct Attempt {
 
 #[derive(Deserialize)]
 struct Attempts {
+    replayed: usize,
     functions: Vec<Attempt>,
 }
 
 pub struct Trace {
     initial: [u64; 3],
     pub source: String,
-    pub names: Vec<String>,
+    pub inputs: Vec<[u64; 9]>,
+}
+
+#[derive(Default)]
+pub struct Segment {
     pub declarations: String,
     pub commands: String,
 }
 
 impl Trace {
-    // verus-boundary 5991edd8da1f747654b0851deeb6141ea60c9f8605b3d0cfa434b7c76eaccf7b Map decision::step transitions to named Omega witness statements
+    // verus-boundary 9b5d582bc3cebe2b5186d1dc249c75da123bd239e2e1c81f8fdbd9f99b7ae823 Map decision::step transitions to named Omega witness statements
     pub fn from_checkpoints(points: &[[u64; 4]]) -> Result<Self> {
         if !decision::replay(points) {
             return Err("invalid checkpoint sequence or missing halt".into());
@@ -45,32 +50,62 @@ impl Trace {
         let mut log = Self {
             initial: s,
             source: "module mm2::replay;\n".into(),
-            names: Vec::new(),
-            declarations: String::new(),
-            commands: String::new(),
+            inputs: Vec::new(),
         };
-        let mut count = 24; // eight terms plus sixteen definitions in genesis
-        for time in 0..=a + b {
+        for _ in 0..=a + b {
             let next = decision::step(s);
             for k in 0..=next.map_or(1, |(rule, _)| rule) {
-                let name = format!("step{time}_rule{k}");
-                let mut den = [0; 3];
-                den[k] = 1;
-                let hit = next.filter(|(rule, _)| *rule == k);
-                let size = log.attempt(name, s, den, hit.is_some())?;
-                count = decision::next(count, size, 4096)
-                    .ok_or("trace exceeds the L0 declaration capacity")?;
+                log.inputs.push([
+                    s[0],
+                    s[1],
+                    s[2],
+                    u64::from(k == 0),
+                    u64::from(k == 1),
+                    0,
+                    0,
+                    0,
+                    1,
+                ]);
             }
             match next {
                 Some((_, t)) => s = t,
                 None => break,
             }
         }
-        log.commands.push_str("};\n");
+        log.write_source()?;
         Ok(log)
     }
 
-    // verus-boundary ad54e7ffc19b17e8df7fc6e2a8f5540e02637194d8b46b937c767d81cc898362 Drive the generated line protocol and decode its three-register responses
+    // verus-boundary 3530134eff57fe3aebce24fb4a4232f43a5ce67890f6d0fe8bfb77f5905ced1c Format the independently reconstructed operand sequence one group at a time
+    pub fn segment(&self, start: usize) -> Result<Segment> {
+        let end = decision::segment_end(start, self.inputs.len()).ok_or("empty segment")?;
+        let mut part = Segment::default();
+        for (i, &[a, b, c, d, e, _, _, _, _]) in self.inputs[start..end].iter().enumerate() {
+            part.attempt(
+                format!("replay{}", start + i),
+                [a, b, c],
+                [d, e, 0],
+                a >= d && b >= e,
+            )?;
+        }
+        part.commands.push_str("};\n");
+        Ok(part)
+    }
+
+    // verus-boundary bfe76cf4b6973e9ae13a0f20ac09570b2a2a2b3514d68f2d869510f11c7c07f5 Derive the exact archive filenames from the number of replayed attempts
+    pub fn files(&self) -> std::collections::BTreeSet<std::ffi::OsString> {
+        let mut files = std::collections::BTreeSet::new();
+        let mut start = 0;
+        while let Some(end) = decision::segment_end(start, self.inputs.len()) {
+            for ext in ["mm0", "mm1", "mmb"] {
+                files.insert(format!("{start}.{ext}").into());
+            }
+            start = end;
+        }
+        files
+    }
+
+    // verus-boundary d994d2bd1f6afe97547ee0de239f862f4242c9c29af733ffa8721b898e721351 Drive the generated line protocol and decode its three-register responses
     pub fn drive(
         &self,
         mut input: impl std::io::Write,
@@ -80,10 +115,10 @@ impl Trace {
         let mut rule = 0;
         let mut rows = Vec::new();
         let mut reply = String::new();
-        for id in 0..self.names.len() {
+        for _ in &self.inputs {
             let [a, b, c] = state;
             let [d, e] = if rule == 0 { [1, 0] } else { [0, 1] };
-            writeln!(input, "{id} {a} {b} {c} {d} {e} 0 0 0 1")?;
+            writeln!(input, "0 {a} {b} {c} {d} {e} 0 0 0 1")?;
             input.flush()?;
             reply.clear();
             output.read_line(&mut reply)?;
@@ -149,7 +184,7 @@ impl Trace {
 
     /// Drive the reviewed circuit from its own previous output. Reported
     /// witnesses are observations to check, never the source of the state.
-    // verus-boundary 8f9132c363e3797a0ccb5be526d1343fb9cce766d8224fb5629c93b5db95ae02 Decode and authenticate OC01, JSON fields and wire indices for append_gates and ordered_run
+    // verus-boundary 12686c96f7bdaea57795180b8bbe246fd8d61a6e106044e36e6659ec3df37707 Decode and authenticate OC01, JSON fields and wire indices for append_gates and ordered_run
     pub fn recompute(
         &self,
         circuit: &[u8],
@@ -173,19 +208,22 @@ impl Trace {
             .map(|p| (word(p), word(&p[2..])))
             .collect::<Vec<_>>();
         let report: Attempts = serde_json::from_slice(report)?;
-        if !decision::inventory(report.functions.len(), self.names.len()) {
+        if !decision::inventory(report.replayed, self.inputs.len()) {
             return Err("missing or extra circuit attempts".into());
+        }
+        let [record] = report.functions.as_slice() else {
+            return Err("expected one transfer function".into());
+        };
+        let map = &record.finite;
+        let hash = format!("{:x}", Sha256::digest(serde_json::to_vec(map)?));
+        if !decision::preserved(pins[1], Some(&hash)) || record.name != "transfer3" {
+            return Err("unreviewed transfer outputs".into());
         }
         let mut state = self.initial;
         let mut next = Some(0usize);
         let mut rows = Vec::new();
-        for (name, record) in self.names.iter().zip(report.functions) {
+        for (name, expected) in self.inputs.iter().enumerate() {
             let rule = next.ok_or("extra circuit attempt after halt")?;
-            let map = record.finite;
-            let hash = format!("{:x}", Sha256::digest(serde_json::to_vec(&map)?));
-            if !decision::preserved(pins[1], Some(&hash)) || record.name != *name {
-                return Err(format!("unreviewed outputs or wrong order at {name}").into());
-            }
             let [x, y, z] = state;
             let args = [
                 x,
@@ -202,8 +240,9 @@ impl Trace {
                 .into_iter()
                 .flat_map(u64::to_le_bytes)
                 .collect::<Vec<_>>();
-            if record.witness != args
-                || (rows.is_empty() && !decision::bound_witness(576, &bytes, witness))
+            if expected != &args
+                || (rows.is_empty()
+                    && (record.witness != args || !decision::bound_witness(576, &bytes, witness)))
             {
                 return Err(format!("incorrect input at {name}").into());
             }
@@ -224,13 +263,13 @@ impl Trace {
                     .ok_or("invalid trace output wire")
             };
             let hit = bit(map.active)?;
-            let lanes = if hit { map.result } else { map.fallback };
+            let lanes = if hit { &map.result } else { &map.fallback };
             for (v, lane) in state.iter_mut().zip(lanes) {
                 if lane.len() != 64 {
                     return Err("invalid trace lane width".into());
                 }
                 *v = 0;
-                for (i, index) in lane.into_iter().enumerate() {
+                for (i, &index) in lane.iter().enumerate() {
                     *v |= u64::from(bit(index)?) << i;
                 }
             }
@@ -249,10 +288,12 @@ impl Trace {
         Ok(())
     }
 
-    // verus-boundary 02e5fbf47ba15b8295532d29c16c873f6a2342991939c7eebe965bee7cfdd345 Encode one attempted fraction into Omega, MM0 and MM1 formats
-    fn attempt(&mut self, name: String, s: [u64; 3], den: [u64; 3], hit: bool) -> Result<usize> {
+    // verus-boundary 3e54017f231d03b8d5a8a8dffaed1903e9f8199b2bd311916a4dc6d0a3402abc Encode a single reusable transfer function and its initial witness
+    fn write_source(&mut self) -> Result<()> {
+        let s = self.initial;
+        let den = [1, 0, 0];
         let num = [0, 0, 1];
-        writeln!(self.source, "fn {name}(s: Reg[3], den: Reg[3], num: Reg[3]) -> (bool, Reg[3])
+        writeln!(self.source, "fn transfer3(s: Reg[3], den: Reg[3], num: Reg[3]) -> (bool, Reg[3])
     witness(s={s:?},den={den:?},num={num:?})
     requires forall i in 0..3 => s[i] <= 10000 && num[i] <= 10000
     ensures result.0 == true ==> (forall i in 0..3 => s[i] >= den[i] && result.1[i] == (s[i] - den[i]) + num[i])
@@ -265,6 +306,14 @@ impl Trace {
         return (false, s);
     }}
 }}")?;
+        Ok(())
+    }
+}
+
+impl Segment {
+    // verus-boundary 98b151c00405b515198192214b4094d80b07a2dc19a044b87b7e5e0538a8161e Reconstruct MM0 and MM1 operands for a single ordered rule attempt
+    fn attempt(&mut self, name: String, s: [u64; 3], den: [u64; 3], hit: bool) -> Result<()> {
+        let num = [0, 0, 1];
 
         let mut cells = Vec::new();
         for i in 0..3 {
@@ -312,8 +361,7 @@ impl Trace {
                 "theorem {name}_{suffix}: $ claim {expected} $ > $ claim {actual} $;"
             )?;
         }
-        self.names.push(name);
-        Ok(cells.len())
+        Ok(())
     }
 
     // verus-boundary 8a3e96d2bdba4c6ba55849123402efa41ecc31d1de096c8a7c9716ce5c1f7c40 Decode the MM0 and MM1 envelopes and authenticate the tactic digest

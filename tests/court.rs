@@ -48,10 +48,8 @@ fn circuit_replay_drives_the_next_attempt_and_both_halt_guards() {
         .into_iter()
         .flat_map(u64::to_le_bytes)
         .collect::<Vec<_>>();
-    let rows = json!({"functions":[
-        {"name":"step0_rule0","witness":args,"finite":map},
-        {"name":"step1_rule0","witness":[0,0,1,1,0,0,0,0,1],"finite":map},
-        {"name":"step1_rule1","witness":[0,0,1,0,1,0,0,0,1],"finite":map}
+    let rows = json!({"replayed":3, "functions":[
+        {"name":"transfer3","witness":args,"finite":map}
     ]});
     let digest = format!("{:x}", Sha256::digest(circuit));
     let wires = format!(
@@ -83,8 +81,9 @@ fn circuit_replay_drives_the_next_attempt_and_both_halt_guards() {
     assert!(check(&circuit, &[0; 72], &rows, &hash).is_err());
     for item in [
         "/functions/0/finite/active",
-        "/functions/1/witness/0",
-        "/functions/2/witness/4",
+        "/functions/0/witness/0",
+        "/functions/0/witness/4",
+        "/replayed",
     ] {
         let mut edited = rows.clone();
         *edited.pointer_mut(item).unwrap() = json!(2);
@@ -96,7 +95,7 @@ fn circuit_replay_drives_the_next_attempt_and_both_halt_guards() {
     }
     assert!(check(&circuit, &w, &altered, &wire_hash(2)).is_err());
     let mut reordered = rows.clone();
-    reordered["functions"].as_array_mut().unwrap().swap(1, 2);
+    reordered["functions"][0]["name"] = json!("other");
     assert!(check(&circuit, &w, &reordered, &hash).is_err());
     let mut partial = rows;
     partial["functions"].as_array_mut().unwrap().pop();
@@ -354,7 +353,11 @@ fn ten_thousand_second_rule_steps_have_twenty_thousand_and_two_attempts() {
     assert!(ordered_run([0, 10000, 0], &rows));
     rows[10000].2[1] -= 1;
     assert!(!ordered_run([0, 10000, 0], &rows));
-    let mut points = [[0, 4000, 6000, 0], [4001, 0, 5999, 4001], [10000, 0, 0, 10000]];
+    let mut points = [
+        [0, 4000, 6000, 0],
+        [4001, 0, 5999, 4001],
+        [10000, 0, 0, 10000],
+    ];
     assert!(replay(&points));
     points[1] = [4001, 1, 5998, 4001];
     assert!(!replay(&points));
@@ -370,13 +373,20 @@ fn ten_steps_require_all_earlier_guards_and_both_halt_guards() {
     assert_eq!(decision::step([4, 6, 0]), Some((0, [3, 6, 1])));
     assert_eq!(decision::step([0, 6, 4]), Some((1, [0, 5, 5])));
     assert_eq!(decision::step([0, 0, 10]), None);
-    assert_eq!(trace.names.len(), 18);
+    assert_eq!(trace.inputs.len(), 18);
     assert_eq!(
-        &trace.names[3..6],
-        ["step3_rule0", "step4_rule0", "step4_rule1"]
+        &trace.inputs[3..6],
+        [
+            [1, 6, 3, 1, 0, 0, 0, 0, 1],
+            [0, 6, 4, 1, 0, 0, 0, 0, 1],
+            [0, 6, 4, 0, 1, 0, 0, 0, 1]
+        ]
     );
-    assert_eq!(&trace.names[16..], ["step10_rule0", "step10_rule1"]);
-    assert_eq!(trace.declarations.lines().count(), 207);
+    assert_eq!(
+        &trace.inputs[16..],
+        [[0, 0, 10, 1, 0, 0, 0, 0, 1], [0, 0, 10, 0, 1, 0, 0, 0, 1]]
+    );
+    assert_eq!(trace.segment(0).unwrap().declarations.lines().count(), 207);
     let mut wrong = checkpoints;
     wrong[1] = [1, 4, 5, 1]; // valid denominator, wrong priority
     assert!(!decision::replay(&wrong));
@@ -436,10 +446,10 @@ fn native_chain_consumes_each_reply_and_checks_halt() {
         String::from_utf8(requests).unwrap(),
         concat!(
             "0 1 1 0 1 0 0 0 0 1\n",
-            "1 0 1 1 1 0 0 0 0 1\n",
-            "2 0 1 1 0 1 0 0 0 1\n",
-            "3 0 0 2 1 0 0 0 0 1\n",
-            "4 0 0 2 0 1 0 0 0 1\n",
+            "0 0 1 1 1 0 0 0 0 1\n",
+            "0 0 1 1 0 1 0 0 0 1\n",
+            "0 0 0 2 1 0 0 0 0 1\n",
+            "0 0 0 2 0 1 0 0 0 1\n",
         )
     );
     trace.check_native(&rows).unwrap();
@@ -471,12 +481,61 @@ fn native_chain_consumes_each_reply_and_checks_halt() {
 }
 
 #[test]
+fn long_trace_keeps_every_attempt_across_segments() {
+    use court::trace::Trace;
+    let trace = Trace::from_checkpoints(&[[0, 0, 186, 0], [186, 0, 0, 186]]).unwrap();
+    assert_eq!(trace.inputs.len(), 374);
+    assert_eq!(trace.inputs[255], [0, 59, 127, 0, 1, 0, 0, 0, 1]);
+    assert_eq!(trace.inputs[256], [0, 58, 128, 1, 0, 0, 0, 0, 1]);
+    let first = trace.segment(0).unwrap();
+    let last = trace.segment(256).unwrap();
+    assert_eq!(first.declarations.lines().count(), 2816);
+    assert_eq!(last.declarations.lines().count(), 1291);
+    assert!(last.commands.contains("replay373_sound"));
+    assert!(trace.segment(374).is_err());
+    assert_eq!(trace.files().len(), 6);
+    let mut missing = trace.files();
+    assert!(missing.remove(std::ffi::OsStr::new("256.mmb")));
+    assert_ne!(trace.files(), missing);
+    missing.insert("512.mmb".into());
+    assert_ne!(trace.files(), missing);
+    use sha2::{Digest, Sha256};
+    let hash = format!("{:x}", Sha256::digest(b"tactic"));
+    let commands = format!("\ntactic\ndo {{\n{}", first.commands);
+    first
+        .bind("", &first.declarations, &commands, &hash)
+        .unwrap();
+    assert!(
+        last.bind("", &first.declarations, &commands, &hash)
+            .is_err()
+    );
+    assert!(last.bind("", &last.declarations, &commands, &hash).is_err());
+    let boundary = Trace::from_checkpoints(&[[0, 0, 127, 0], [127, 0, 0, 127]]).unwrap();
+    assert_eq!(boundary.inputs.len(), 256);
+    assert_eq!(boundary.files().len(), 3);
+    let split = Trace::from_checkpoints(&[[0, 1, 127, 0], [128, 0, 0, 128]]).unwrap();
+    assert_eq!(split.inputs.len(), 257);
+    assert_eq!(split.segment(256).unwrap().declarations.lines().count(), 8);
+    let max = Trace::from_checkpoints(&[[0, 0, 10000, 0], [10000, 0, 0, 10000]]).unwrap();
+    assert_eq!(max.inputs.len(), 20002);
+    assert_eq!(max.files().len(), 79 * 3);
+    assert!(
+        max.segment(19968)
+            .unwrap()
+            .commands
+            .contains("replay20001_sound")
+    );
+}
+
+#[test]
 fn unrelated_valid_arithmetic_cannot_replace_a_trace() {
     use court::trace::Trace;
     use sha2::{Digest, Sha256};
     let trace = Trace::from_checkpoints(&[[0, 1, 1, 0], [2, 0, 0, 2]]).unwrap();
     let other = Trace::from_checkpoints(&[[0, 2, 0, 0], [2, 0, 0, 2]]).unwrap();
     let hash = format!("{:x}", Sha256::digest(b"tactic"));
+    let trace = trace.segment(0).unwrap();
+    let other = other.segment(0).unwrap();
     let proof = format!("\ntactic\ndo {{\n{}", trace.commands);
     trace.bind("", &trace.declarations, &proof, &hash).unwrap();
     assert!(trace.bind("", &other.declarations, &proof, &hash).is_err());
@@ -495,7 +554,7 @@ fn unrelated_valid_arithmetic_cannot_replace_a_trace() {
             .bind(
                 "",
                 &trace.declarations,
-                &proof.replace("rule0", "rule1"),
+                &proof.replace("replay0", "replay1"),
                 &hash
             )
             .is_err()

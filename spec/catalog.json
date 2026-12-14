@@ -17,7 +17,8 @@
         "隔离作业用 L0 和官方 C 校验器核验相同文件。",
         "更新公开定理图，拒绝删除或改变历史签名。",
         "每个公开函数提供 OC01 电路、输入见证和 LRAT。按基线保护源码摘要、电路摘要和输入，隔离验证全部证明。",
-        "用固定三槽电路单独计算全部有序规则尝试，核对输入、返回值和两次停机失败。"
+        "用固定三槽电路单独计算全部有序规则尝试，核对输入、返回值和两次停机失败。",
+        "三槽函数编译一次，每 256 次尝试分段，使用全局行号。按检查点独立重建文件清单与全部 MM0/MM1 操作数，逐段使用 Rust 与 C 验证。拒绝缺失、多余、换序与篡改。"
       ],
       "requires": [
         "omegamm0/genesis",
@@ -32,7 +33,8 @@
         "https://github.com/the-omega-institute/omegammX/issues/35",
         "https://github.com/the-omega-institute/omegammX/issues/39",
         "https://github.com/the-omega-institute/omegammX/issues/43",
-        "https://github.com/the-omega-institute/omegammX/issues/65"
+        "https://github.com/the-omega-institute/omegammX/issues/65",
+        "https://github.com/the-omega-institute/omegammX/issues/67"
       ]
     },
     {

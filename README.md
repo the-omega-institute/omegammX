@@ -119,24 +119,31 @@ requires a failed first guard. Two final misses confirm the halt, giving
 registers at every attempt, plus the time and state of every checkpoint.
 The process, transport and JSON decoder remain outside this proof.
 
-The build writes `discovery_trace.mm0`, `discovery_trace.mm1`,
-`discovery_trace.mmb` and a JSON coverage report to `target_universe/`.
-The independent job replays all checkpoints, regenerates the exact MM0
-declarations and MM1 operands, checks the pinned tactic hash and verifies
-the proof with both kernels. Verus checks the priority decision, the
-decrease of `e2 + e3` and the final state contract for valid inputs with
-total exponent count at most 10,000. Encoding is a separate Rust boundary.
-Checkpoint replay can run for 10,000 steps. A single certificate must fit
-the kernel's 4,096 declaration slots including genesis.
+The build compiles one three-register function with `--finite --replay`.
+It compares the interpreter, circuit and Rust on 5,000 samples plus every
+attempt. The report is `target_universe/discovery_trace.json`. In the
+`discovery_trace/` directory, each group of up to 256 attempts has three
+files named after its first zero-based attempt, e.g. `0.mm0`, `0.mm1`,
+`0.mmb`, then `256.mm0`, `256.mm1`, `256.mmb`. Each input needs at most
+15 conversions. Including the 24 initial declarations, a group uses at
+most 3,864 of the kernel's 4,096 slots.
+
+The isolated job derives the exact file list from the checkpoints and
+rejects missing or additional entries. For each group it reconstructs
+the MM0 declarations and MM1 operands using global attempt numbers,
+checks the tactic hash and runs both kernels. The native and circuit
+replays continue across group boundaries, even between a miss and the
+next attempted fraction. Verus checks the segment bounds, priority,
+decrease of `e2 + e3` and final state for exponent sums up to 10,000.
+File encoding and I/O remain outside this proof.
 
 The same trace now includes `discovery_trace.ocirc`, `.witness` and `.lrat`.
-All 18 attempted fractions use one three-register circuit. The build compares
-all circuit bytes before retaining one proof and the first input. The isolated
+All attempts use one three-register circuit and the first input. The isolated
 job checks both SHA-256 values in `Omega.toml`. One covers the circuit, the
 other the compact JSON output fields `active`, `result`, `fallback` in that
 order. L0 verifies the proof and initial witness. Starting from the checkpoint,
 the job evaluates every attempt, taking the next input from its own outputs
-and comparing it with the recorded witness. It requires the two failed halt
+and comparing it with the reconstructed inputs. It requires the two failed halt
 guards. Both this run and the native run must match the checkpoint replay.
 Verus covers NAND evaluation, prior-wire references and each decoded
 transition. The pin selection, decoding and wire-to-register mapping remain trusted.
