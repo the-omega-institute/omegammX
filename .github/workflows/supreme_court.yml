@@ -29,9 +29,7 @@ jobs:
             target_universe/finite/
             target_universe/universe.mm0
             target_universe/universe.mmb
-            target_universe/discovery_trace.mm0
-            target_universe/discovery_trace.mm1
-            target_universe/discovery_trace.mmb
+            target_universe/discovery_trace/
             target_universe/discovery_trace.json
             target_universe/discovery_trace.ocirc
             target_universe/discovery_trace.witness
@@ -61,7 +59,7 @@ jobs:
         with:
           name: closed-proof
           path: target_universe
-      - name: Verify pinned circuits, witnesses, LRAT and both MM0 certificates
+      - name: Verify pinned circuits, witnesses, LRAT and every MM0 segment
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |

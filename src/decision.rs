@@ -7,6 +7,20 @@ use vstd::prelude::*;
 
 verus! {
 
+/// Absolute attempt numbers are never reset between certificates.
+pub fn segment_end(start: usize, total: usize) -> (end: Option<usize>)
+    ensures
+        end.is_some() == (start < total),
+        end.is_some() ==> start < end.unwrap() <= total,
+        end.is_some() ==> end.unwrap() <= start + 256,
+        end.is_some() ==> end.unwrap() == total || end.unwrap() == start + 256,
+        end.is_some() ==> 24 + (end.unwrap() - start) * 15 <= 4096,
+{
+    if start >= total { None }
+    else if total - start > 256 { Some(start + 256) }
+    else { Some(total) }
+}
+
 pub fn covered(total: u64, cases: u64, nodes: u64, obligations: u64,
     guarded: bool, active: u64, fallback: u64, cycle: bool) -> (yes: bool)
     ensures yes == (total == 5000 && cases == total && if cycle {
