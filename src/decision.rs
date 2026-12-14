@@ -43,6 +43,13 @@ pub fn lane(wires: &[u16], first: u16) -> (ok: bool)
     true
 }
 
+/// Each order must compute the raw sum, even if both results agree.
+pub fn mediant_lane(a: u8, b: u8, ab: u8, ba: u8) -> (yes: bool)
+    ensures yes == (ab == a + b && ba == b + a),
+{
+    ab as u16 == a as u16 + b as u16 && ab == ba
+}
+
 pub fn preserved(previous: &str, current: Option<&str>) -> (yes: bool)
     ensures yes == (current.is_some() && current.unwrap()@ == previous@),
 {

@@ -14,6 +14,15 @@ is 254. The generated Rust checks the bounds on the four `u64` input
 words before computing. A zero denominator or a component above 127
 fails the input assertion and is outside the circuit's accepted domain.
 
+Swapping the inputs leaves the raw pair unchanged. To exercise the compiler's
+handling of operand order, the build keeps the pinned body `return a + b;`
+and compiles a temporary copy with `result[i] == b[i] + a[i]` in its contract.
+The circuit, witness and output wires must match the published function.
+The generated library also runs four pairs in both orders, checking both
+lanes against independently computed sums. The circuit check covers the
+compiled representation. The native samples check selected inputs, and
+the translation of the source contract still depends on the compiler.
+
 ```rust
 use omega_science::omega_mediant;
 assert_eq!(omega_mediant([1, 3, 1, 2]), (true, [2, 5]));

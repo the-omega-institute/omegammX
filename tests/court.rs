@@ -6,6 +6,16 @@ use court::{Dag, archive, check_history, check_report};
 use serde_json::json;
 
 #[test]
+fn mediant_checks_each_order_against_the_sum() {
+    use court::decision::mediant_lane;
+    assert!(mediant_lane(0, 127, 127, 127));
+    assert!(mediant_lane(127, 127, 254, 254));
+    assert!(!mediant_lane(3, 2, 5, 4));
+    assert!(!mediant_lane(3, 2, 4, 5));
+    assert!(!mediant_lane(3, 2, 4, 4));
+}
+
+#[test]
 fn nand_evaluation_rejects_reserved_and_future_wires() {
     use court::decision::append_gates;
     let mut w = vec![false, false, true];
