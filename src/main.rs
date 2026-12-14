@@ -49,7 +49,7 @@ struct Coverage {
     finite: Option<Outputs>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 struct Outputs {
     input_bits: u16,
     active: u16,
@@ -95,7 +95,7 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary 0cc0a6e940e4494e80d3a61034e4c8de765fa27848952a2008e02e749494529d Run the compiler, Verus and Cargo and publish their artifacts
+// verus-boundary 3dc8680cb7253224ca934ac8739bc167aeaed3385598fd9cdee6c4b8a0bd4dd4 Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
@@ -166,6 +166,37 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let dest = Path::new(OUT);
     fs::create_dir_all(dest.join("cargo_ws/src"))?;
     finite::publish(&out, dest, lock)?;
+    // Preserve the published source pin. Compile only the alternate postcondition in scratch space.
+    let source = fs::read_to_string("packages/mm1_arith/mediant.omega")?;
+    let (before, after) = source
+        .split_once("result[i] == a[i] + b[i]")
+        .ok_or("missing mediant postcondition")?;
+    fs::write(
+        work.join("symmetry.omega"),
+        format!("{before}result[i] == b[i] + a[i]{after}"),
+    )?;
+    run(Command::new(lang.join("target/release/omegalang"))
+        .current_dir(work)
+        .env("PATH", &path)
+        .args([
+            "build",
+            "symmetry.omega",
+            "--finite",
+            "--diff-test=5000",
+            &format!("--genesis={}", genesis.display()),
+            "--out-dir=symmetry",
+        ]))?;
+    let swap = work.join("symmetry");
+    let alternate = fs::read(swap.join("report.json"))?;
+    check_report(&alternate, &["mediant".into()], &[])?;
+    for file in ["finite/mediant.ocirc", "finite/mediant.witness"] {
+        if fs::read(swap.join(file))? != fs::read(dest.join(file))? {
+            return Err(format!("reversed mediant contract changed {file}").into());
+        }
+    }
+    if mediant_wires(&report)? != mediant_wires(&alternate)? {
+        return Err("reversed mediant contract changed output wiring".into());
+    }
     for file in [
         "cargo_ws/Cargo.toml",
         "cargo_ws/Cargo.lock",
@@ -239,7 +270,17 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary d31383b74f775e5f0ac13e10cdacd5120d22700c82d5d377e3b7f5735e2469d5 Dispatch total, axis and arithmetic queries to the compiled library driver
+// verus-boundary 7ec18d7b74ad2a9f81290f24d0a3ae2ebf71360a2df0299c824a24ea40da5de3 Decode the output wire map of mediant from the compiler report
+fn mediant_wires(report: &[u8]) -> Result<Outputs> {
+    serde_json::from_slice::<Report>(report)?
+        .functions
+        .into_iter()
+        .find(|row| row.name == "mediant")
+        .and_then(|row| row.finite)
+        .ok_or_else(|| "missing mediant circuit outputs".into())
+}
+
+// verus-boundary de5b2326b811898fd3ebe9ddfee1806153f4eaebeba7177c31c5296c4b897741 Dispatch total, mediant, axis and arithmetic queries to the compiled library driver
 fn write_tables(
     work: &Path,
     names: &[String],
@@ -260,10 +301,24 @@ fn write_tables(
         .iter()
         .position(|name| name == "exponent_total")
         .ok_or("missing exponent_total")?;
+    let mediant = names
+        .iter()
+        .position(|name| name == "mediant")
+        .ok_or("missing mediant")?;
+    let pairs = [
+        [1, 3, 1, 2],
+        [0, 1, 127, 127],
+        [127, 127, 127, 1],
+        [2, 127, 3, 127],
+    ];
     let mut input = tempfile::tempfile_in(work)?;
     let states = trace.write_totals(attempts, total, &mut input)?;
     {
         let mut stream = std::io::BufWriter::new(&mut input);
+        for [a, b, c, d] in pairs {
+            writeln!(stream, "{mediant} {a} {b} {c} {d}")?;
+            writeln!(stream, "{mediant} {c} {d} {a} {b}")?;
+        }
         for axis in 1..=3 {
             writeln!(stream, "{clock} {axis}")?;
         }
@@ -287,6 +342,24 @@ fn write_tables(
     println!(
         "Verified exponent total {sum} at {} native states",
         states.len()
+    );
+    for [a, b, c, d] in pairs {
+        let mut read_pair = || -> Result<[u8; 2]> {
+            let result = lines
+                .next()
+                .and_then(|line| line.strip_prefix("true "))
+                .ok_or("missing successful mediant output")?;
+            Ok(serde_json::from_str(result)?)
+        };
+        let [p, q] = read_pair()?;
+        let [r, s] = read_pair()?;
+        if !decision::mediant_lane(a, c, p, r) || !decision::mediant_lane(b, d, q, s) {
+            return Err("invalid mediant or swapped input result".into());
+        }
+    }
+    println!(
+        "Verified mediant symmetry for {} native input pairs",
+        pairs.len()
     );
     let mut rows = Vec::with_capacity(6 + 130560);
     for line in lines {
