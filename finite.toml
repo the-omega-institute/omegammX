@@ -77,3 +77,9 @@ circuit_sha256 = "3f84fff8cabf34cf2627166ff9c316e6977f80a57f0ab0126fcbb840250672
 source = "packages/mm2_fractran/exponent_total.omega"
 source_sha256 = "e6ba1428fe3e53089476cc0124a371c4c63ae4da49ad2c3f017381bf8bf88743"
 inputs = [4, 6, 0, 0, 0, 0, 0, 0]
+
+[cap_reading]
+circuit_sha256 = "f6c715caa8ba05a14e2828fbcc4578cff229fb8cc527fa0f2f90a3d130b6f245"
+source = "packages/mm4_observer/cap_reading.omega"
+source_sha256 = "50b488ada6fd6a87204106224b5878911e1f0346dc705c9d8942cce0472d3f23"
+inputs = [0, 1, 1, 0]
