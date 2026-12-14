@@ -118,6 +118,26 @@ rows. The pin selection, decoding and wire-to-register mapping remain trusted.
 
 ## Geometry and finite observations
 
+[Lattice translation](packages/mm3_octarcon/translation.omega) uses
+multiple 64-bit words for one coordinate. List the least significant
+word first and put all words of the starting point before the offset.
+Each witness word occupies eight little-endian bytes. In a `Nat`,
+carry and borrow propagate between words. The lanes of a `Reg`
+remain independent.
+
+`translate` adds two inputs smaller than 2^127. The maximum sum is
+2^128 − 2. For `retreat`, the point must be at least 2^192 and the
+offset below 2^192. This guarantees that subtraction stays positive.
+These bounds describe the accepted inputs even when other pairs
+would have a representable result.
+
+```rust
+use omega_science::{omega_translate, omega_retreat};
+let m = u64::MAX;
+assert_eq!(omega_translate([m, 0, 1, 0]), (true, [0, 1]));
+assert_eq!(omega_retreat([0, 0, 0, 1, 1, 0, 0, 0]), (true, [m, m, m, 0]));
+```
+
 [Lattice reflection](packages/mm3_octarcon/reflect.omega) sends a point
 `x` in the closed interval `[0, span]` to `span - x`. The two instances
 share a source file and witness `[3, 10]`. Each has its own finite proof

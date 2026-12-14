@@ -820,6 +820,18 @@
       ]
     },
     {
+      "path": "packages/mm3_octarcon/translation.omega",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
+    },
+    {
       "path": "packages/mm4_observer/clock.omega",
       "owner": "science-universe",
       "surface": "product",

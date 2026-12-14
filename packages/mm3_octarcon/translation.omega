@@ -1,0 +1,17 @@
+module mm3::octarcon;
+
+fn translate(x: Nat[128], delta: Nat[128]) -> Nat[128]
+    witness(x=[18446744073709551615,0],delta=[1,0])
+    requires x[1] <= 9223372036854775807 && delta[1] <= 9223372036854775807
+    ensures result == x + delta
+{
+    return x + delta;
+}
+
+fn retreat(x: Nat[256], d: Nat[256]) -> Nat[256]
+    witness(x=[0,0,0,1],d=[1,0,0,0])
+    requires 1 <= x[3] && d[3] <= 0
+    ensures result == x - d
+{
+    return x - d;
+}
