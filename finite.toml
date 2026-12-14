@@ -83,3 +83,9 @@ circuit_sha256 = "f6c715caa8ba05a14e2828fbcc4578cff229fb8cc527fa0f2f90a3d130b6f2
 source = "packages/mm4_observer/cap_reading.omega"
 source_sha256 = "50b488ada6fd6a87204106224b5878911e1f0346dc705c9d8942cce0472d3f23"
 inputs = [0, 1, 1, 0]
+
+[spend]
+circuit_sha256 = "ca0629fb94352e3f3ec5c1167423a66c39d161c79cf10e34e26cb541044b2d10"
+source = "packages/mm4_observer/budget.omega"
+source_sha256 = "098cb13a80582e4e9e60cd88f8637a41bab6b65c00b4b9f142001d445511d29f"
+inputs = [0, 1, 1, 0]

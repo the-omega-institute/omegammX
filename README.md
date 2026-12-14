@@ -230,4 +230,10 @@ two 64-bit words, low word first. For the input `[0, 1, 1, 0]` the
 reading is 2^64 and the ceiling is 1. The result is `[1, 0]`.
 The comparison uses both words. It leaves the clock costs unchanged.
 
+[spend](packages/mm4_observer/budget.omega) accepts a 128-bit budget
+and a positive 128-bit cost. A zero cost is outside the input domain.
+An unaffordable observation returns false and keeps the budget.
+Spending one unit from `[0, 1]` succeeds with `[18446744073709551615, 0]`.
+The single guard compares the complete quantities before subtraction.
+
 [Verus](src/decision.rs) checks the runtime decisions for differential counts, revision pins, signature equality, required exports and byte ranges. [Rust](src/main.rs) handles file formats, joins, external commands and I/O. The proof assumes those observations are correct. Run `cargo test --locked` for concrete parser and comparison examples.

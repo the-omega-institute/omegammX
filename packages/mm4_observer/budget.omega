@@ -1,0 +1,14 @@
+module mm4::budget;
+
+fn spend(budget:Nat[128],cost:Nat[128]) -> (bool,Nat[128])
+    witness(budget=[0,1],cost=[1,0])
+    requires 1 <= cost
+    ensures result.0 == true ==> (budget >= cost && result.1 == budget - cost)
+    ensures result.0 == false ==> (exists i in 0..1 => budget < cost) && result.1 == budget
+{
+    if budget >= cost {
+        return (true,budget-cost);
+    } else {
+        return (false,budget);
+    }
+}
