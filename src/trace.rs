@@ -26,17 +26,45 @@ pub(super) fn reply<T: serde::de::DeserializeOwned>(
 }
 
 #[derive(Deserialize, Serialize)]
-struct Outputs {
-    active: u16,
-    result: [Vec<u16>; 3],
-    fallback: [Vec<u16>; 3],
+pub(super) struct Outputs {
+    pub(super) active: u16,
+    pub(super) result: [Vec<u16>; 3],
+    pub(super) fallback: [Vec<u16>; 3],
+}
+
+pub(super) struct Circuit {
+    pub(super) gates: Vec<(usize, usize)>,
+    pub(super) filter: usize,
+    pub(super) bad: usize,
+}
+
+impl Circuit {
+    // verus-boundary 8f7d263d32b4694e13a46c624fb92ef589a350b28bd0b3309a04c7bd76d3e152 Decode the OC01 header and ordered NAND inputs shared by both replay modes
+    pub(super) fn decode(bytes: &[u8]) -> Result<Self> {
+        let word = |p: &[u8]| usize::from(u16::from_le_bytes([p[0], p[1]]));
+        if bytes.len() < 12
+            || &bytes[..4] != b"OC01"
+            || word(&bytes[4..]) != 576
+            || bytes.len() != 12 + 4 * word(&bytes[6..])
+        {
+            return Err("wrong trace circuit dimensions".into());
+        }
+        Ok(Self {
+            gates: bytes[12..]
+                .chunks_exact(4)
+                .map(|p| (word(p), word(&p[2..])))
+                .collect(),
+            filter: word(&bytes[8..]),
+            bad: word(&bytes[10..]),
+        })
+    }
 }
 
 #[derive(Deserialize)]
-struct Attempt {
-    name: String,
-    witness: [u64; 9],
-    finite: Outputs,
+pub(super) struct Attempt {
+    pub(super) name: String,
+    pub(super) witness: [u64; 9],
+    pub(super) finite: Outputs,
 }
 
 #[derive(Deserialize)]
@@ -89,18 +117,17 @@ impl<'de> Visitor<'de> for &Trace {
 }
 
 impl Trace {
-    // verus-boundary 450ddd24f51d3223f96688f6097475bf6faebde9b0f0f3f664df7039e9faf920 Read initial registers after decision::replay validates the ordered checkpoints
+    // verus-boundary 30f45bf152b3dd4851a176580a65b090123c5ff6ceb04e81021294e8aa2f1f17 Read initial registers after decision::replay validates the ordered checkpoints
     pub fn from_checkpoints(points: &[[u64; 4]]) -> Result<Self> {
         if !decision::replay(points) {
             return Err("invalid checkpoint sequence or missing halt".into());
         }
         let [_, a, b, c] = points[0];
-        let mut log = Self {
-            initial: [a, b, c],
-            source: "module mm2::replay;\n".into(),
-        };
-        log.write_source()?;
-        Ok(log)
+        let initial = [a, b, c];
+        Ok(Self {
+            initial,
+            source: Self::source(initial, 10000)?,
+        })
     }
 
     // verus-boundary 71ce7db9ef3bb5c69fa0808d030f62d0029befd28b4fc57573f5cabfb4df996e Encode attempt_input as three registers, denominator and numerator for the compiler and circuit
@@ -244,7 +271,7 @@ impl Trace {
 
     /// Drive the reviewed circuit from its own previous output. Reported
     /// witnesses are observations to check, never the source of the state.
-    // verus-boundary 677fc36ff4cfb6d115bb7b9a2411001659d1b338b367d81863a3860ef1e71480 Decode and authenticate OC01, JSON fields and wire indices for append_gates and ordered_run
+    // verus-boundary a2851b5cdc3b183836c58e763c30279d8aa2e6e326bf68fc6ff8a5cafddb1b33 Decode and authenticate OC01, JSON fields and wire indices for append_gates and ordered_run
     pub fn recompute(
         &self,
         circuit: &[u8],
@@ -253,20 +280,10 @@ impl Trace {
         pins: [&str; 2],
     ) -> Result<()> {
         let digest = format!("{:x}", Sha256::digest(circuit));
-        if !decision::preserved(pins[0], Some(&digest))
-            || circuit.len() < 12
-            || &circuit[..4] != b"OC01"
-        {
+        if !decision::preserved(pins[0], Some(&digest)) {
             return Err("unreviewed trace circuit".into());
         }
-        let word = |p: &[u8]| usize::from(u16::from_le_bytes([p[0], p[1]]));
-        if word(&circuit[4..]) != 576 || circuit.len() != 12 + 4 * word(&circuit[6..]) {
-            return Err("wrong trace circuit dimensions".into());
-        }
-        let gates = circuit[12..]
-            .chunks_exact(4)
-            .map(|p| (word(p), word(&p[2..])))
-            .collect::<Vec<_>>();
+        let network = Circuit::decode(circuit)?;
         let report: Attempts = serde_json::from_slice(report)?;
         if !decision::inventory(report.replayed, self.inputs().len()) {
             return Err("missing or extra circuit attempts".into());
@@ -305,13 +322,13 @@ impl Trace {
             {
                 return Err(format!("incorrect input at {name}").into());
             }
-            let mut w = vec![false, false, true];
+            let mut w = vec![0, 0, u64::MAX];
             for byte in bytes {
-                w.extend((0..8).map(|i| byte & (1 << i) != 0));
+                w.extend((0..8).map(|i| if byte & (1 << i) != 0 { u64::MAX } else { 0 }));
             }
-            if !decision::append_gates(&mut w, &gates)
-                || w.get(word(&circuit[8..])) != Some(&true)
-                || w.get(word(&circuit[10..])) != Some(&false)
+            if !decision::append_gates(&mut w, &network.gates)
+                || w.get(network.filter) != Some(&u64::MAX)
+                || w.get(network.bad) != Some(&0)
             {
                 return Err(format!("invalid trace circuit evaluation at {name}").into());
             }
@@ -319,6 +336,7 @@ impl Trace {
                 w.get(usize::from(n))
                     .copied()
                     .filter(|_| n != 0)
+                    .map(|column| column == u64::MAX)
                     .ok_or("invalid trace output wire")
             };
             let hit = bit(map.active)?;
@@ -349,14 +367,14 @@ impl Trace {
         Ok(())
     }
 
-    // verus-boundary 3e54017f231d03b8d5a8a8dffaed1903e9f8199b2bd311916a4dc6d0a3402abc Encode a single reusable transfer function and its initial witness
-    fn write_source(&mut self) -> Result<()> {
-        let s = self.initial;
+    // verus-boundary 07d000e0c97575cfa92f216ee9de8d19dffc3a38e8d1b4a73610a5f89ea4cde3 Encode a single reusable transfer function and its initial witness
+    pub(super) fn source(s: [u64; 3], limit: u64) -> Result<String> {
+        let mut source = String::from("module mm2::replay;\n");
         let den = [1, 0, 0];
         let num = [0, 0, 1];
-        writeln!(self.source, "fn transfer3(s: Reg[3], den: Reg[3], num: Reg[3]) -> (bool, Reg[3])
+        writeln!(source, "fn transfer3(s: Reg[3], den: Reg[3], num: Reg[3]) -> (bool, Reg[3])
     witness(s={s:?},den={den:?},num={num:?})
-    requires forall i in 0..3 => s[i] <= 10000 && num[i] <= 10000
+    requires forall i in 0..3 => s[i] <= {limit} && num[i] <= {limit}
     ensures result.0 == true ==> (forall i in 0..3 => s[i] >= den[i] && result.1[i] == (s[i] - den[i]) + num[i])
     ensures result.0 == false ==> (exists i in 0..3 => s[i] < den[i]) && result.1 == s
 {{
@@ -367,7 +385,7 @@ impl Trace {
         return (false, s);
     }}
 }}")?;
-        Ok(())
+        Ok(source)
     }
 }
 

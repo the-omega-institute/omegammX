@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod checkpoints;
 pub mod decision;
 pub mod finite;
 pub mod trace;
@@ -96,8 +97,8 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary 65861d12596678b96c89a4eeed51d36397eb973d2ce4604b557428361ad24bad Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
-fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
+// verus-boundary 86ee83a0cd7f5ae6bd73ec90dafc9f4f2dcb5e652d98e7ad886c8a30a77312d8 Build the pinned compiler and supply its pinned MM0 proof compiler on PATH
+fn compiler(work: &Path, lock: &Lock) -> Result<(PathBuf, std::ffi::OsString)> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
     run(Command::new("cargo")
@@ -113,18 +114,24 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
             "--bin",
             "mm0-rs",
         ]))?;
+    let path = env::join_paths(
+        std::iter::once(mm.join("target/debug")).chain(env::split_paths(
+            &env::var_os("PATH").ok_or("missing PATH")?,
+        )),
+    )?;
+    Ok((lang.join("target/release/omegalang"), path))
+}
+
+// verus-boundary bc98d9c69865c84d7fb01815bd3629d0ac99fbf06363f81301a462b85ada5ca3 Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
+fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
+    let (lang, path) = compiler(work, lock)?;
     let packages = lock
         .packages
         .iter()
         .map(fs::read_to_string)
         .collect::<std::io::Result<Vec<_>>>()?;
     fs::write(work.join("workspace.omega"), packages.join("\n"))?;
-    let path = env::join_paths(
-        std::iter::once(mm.join("target/debug")).chain(env::split_paths(
-            &env::var_os("PATH").ok_or("missing PATH")?,
-        )),
-    )?;
-    run(Command::new(lang.join("target/release/omegalang"))
+    run(Command::new(&lang)
         .current_dir(work)
         .env("PATH", &path)
         .args([
@@ -176,7 +183,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
         work.join("symmetry.omega"),
         format!("{before}result[i] == b[i] + a[i]{after}"),
     )?;
-    run(Command::new(lang.join("target/release/omegalang"))
+    run(Command::new(&lang)
         .current_dir(work)
         .env("PATH", &path)
         .args([
@@ -218,7 +225,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     )?;
     std::io::Write::flush(&mut inputs)?;
     drop(inputs);
-    run(Command::new(lang.join("target/release/omegalang"))
+    run(Command::new(&lang)
         .current_dir(work)
         .env("PATH", path)
         .args([
@@ -492,8 +499,19 @@ pub fn projection(dag: &Dag) -> Result<()> {
     Ok(())
 }
 
+// verus-boundary 9df2e429e3d1533422aeae8680641059c916b08ea6a1964b34d8dfee04e5edf8 Build the independent checker from the checked out kernel
+fn build_checker(kernel: &Path) -> Result<()> {
+    run(Command::new("cargo").current_dir(kernel).args([
+        "build",
+        "--release",
+        "--locked",
+        "-p",
+        "omegamm0-cli",
+    ]))
+}
+
 // The verifier never builds omegalang or runs files from the compiler artifact.
-// verus-boundary 57acbda901267fd282af7d94c4c615d1e9a558326f5068ca67c5c046398f9260 Read the arithmetic table and trace records and run both certificate readers
+// verus-boundary 9855111e1f65f5ddc1ceb6a971a726809ba7e48fea08ca8e2d75dad712917f03 Read the arithmetic table and trace records and run both certificate readers
 fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path, prior: &str) -> Result<()> {
     let dest = Path::new(OUT);
     let trace = trace::Trace::from_checkpoints(&lock.checkpoints)?;
@@ -516,13 +534,7 @@ fn verify(work: &Path, lock: &Lock, kernel: &Path, genesis: &Path, prior: &str) 
     let digits = decision::fraction(&rows, 8, 12, 8).ok_or("failed continued fraction")?;
     let power = decision::valuation(&rows, 8, 12, 8, 2).ok_or("failed valuation")?;
     println!("Verified 65280 rat_step rows. 12/8 has digits {digits:?}, v2 = {power}");
-    run(Command::new("cargo").current_dir(kernel).args([
-        "build",
-        "--release",
-        "--locked",
-        "-p",
-        "omegamm0-cli",
-    ]))?;
+    build_checker(kernel)?;
     finite::verify(
         dest,
         lock,
@@ -735,7 +747,7 @@ fn history(previous: &str, lock: &Lock) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary d42c0b2ec62b881e4a74e13a9778804edbd8f14e7795b5e281f996d52af7d72c Parse CLI options and the lock then dispatch build or verification
+// verus-boundary 448e7487219ab26450c7e5746910a64f99a394f80d3c3a770480a5299814f9ab Parse CLI options and the lock then dispatch build or verification
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     let lock: Lock = toml::from_str(&fs::read_to_string("Omega.toml")?)?;
@@ -744,11 +756,11 @@ fn main() -> Result<()> {
     {
         return history(previous, &lock);
     }
-    if !matches!(args.as_slice(),[mode] if mode=="build")
+    if !matches!(args.as_slice(),[mode] if matches!(mode.as_str(), "build" | "checkpoints" | "verify-checkpoints"))
         && !matches!(args.as_slice(),[mode,_] if mode=="verify")
     {
         return Err(
-            "usage: omega-science build | verify PRIOR.toml | history PREVIOUS.json".into(),
+            "usage: omega-science build | verify PRIOR.toml | history PREVIOUS.json | checkpoints | verify-checkpoints".into(),
         );
     }
     let temp = tempfile::tempdir()?;
@@ -758,9 +770,10 @@ fn main() -> Result<()> {
     if format!("{:x}", Sha256::digest(fs::read(&genesis)?)) != lock.genesis_sha256 {
         return Err("genesis digest mismatch".into());
     }
-    if args[0] == "build" {
-        build(work, &lock, &genesis)
-    } else {
-        verify(work, &lock, &kernel, &genesis, &args[1])
+    match args[0].as_str() {
+        "build" => build(work, &lock, &genesis),
+        "checkpoints" => checkpoints::build(work, &lock, &genesis),
+        "verify-checkpoints" => checkpoints::verify(&kernel),
+        _ => verify(work, &lock, &kernel, &genesis, &args[1]),
     }
 }
