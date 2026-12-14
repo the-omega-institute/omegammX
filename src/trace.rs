@@ -28,7 +28,6 @@ struct Attempts {
 
 pub struct Trace {
     initial: [u64; 3],
-    expected: Vec<Observation>,
     pub source: String,
     pub names: Vec<String>,
     pub declarations: String,
@@ -36,7 +35,7 @@ pub struct Trace {
 }
 
 impl Trace {
-    // verus-boundary 01e3089064d5769d5ac7be1319d78eb8c376e2b1492e08deb04602d2493724c4 Map decision::step transitions to named Omega witness statements
+    // verus-boundary 5991edd8da1f747654b0851deeb6141ea60c9f8605b3d0cfa434b7c76eaccf7b Map decision::step transitions to named Omega witness statements
     pub fn from_checkpoints(points: &[[u64; 4]]) -> Result<Self> {
         if !decision::replay(points) {
             return Err("invalid checkpoint sequence or missing halt".into());
@@ -45,7 +44,6 @@ impl Trace {
         let mut s = [a, b, c];
         let mut log = Self {
             initial: s,
-            expected: Vec::new(),
             source: "module mm2::replay;\n".into(),
             names: Vec::new(),
             declarations: String::new(),
@@ -59,8 +57,6 @@ impl Trace {
                 let mut den = [0; 3];
                 den[k] = 1;
                 let hit = next.filter(|(rule, _)| *rule == k);
-                log.expected
-                    .push((k, hit.is_some(), hit.map_or(s, |(_, t)| t)));
                 let size = log.attempt(name, s, den, hit.is_some())?;
                 count = decision::next(count, size, 4096)
                     .ok_or("trace exceeds the L0 declaration capacity")?;
@@ -108,9 +104,9 @@ impl Trace {
         Ok(rows)
     }
 
-    // verus-boundary e47afced6a6243b32c942afdbc032ba64b833d8a3394340b65b5eaf9ff40f55b Compare decoded attempts against the ordered results of decision::step
+    // verus-boundary 5f7b380d07ae898529e57beb4cc79e30fbb2ef3b14e83e6ec817a3f9f9a235e6 Pass decoded native observations and initial registers to ordered_run
     pub fn check_native(&self, rows: &[Observation]) -> Result<()> {
-        if !decision::same_run(&self.expected, rows) {
+        if !decision::ordered_run(self.initial, rows) {
             return Err("native rule or state differs from checkpoint replay".into());
         }
         Ok(())
@@ -132,10 +128,10 @@ impl Trace {
         Ok(states)
     }
 
-    // verus-boundary a5fb060c6dec489d01610b85ee7df4dea879de25584fe319401f9fcf0432e5b2 Match JSON responses with states and compare against decision::exponent_sum
+    // verus-boundary 2c375ff234ad38acbb9dd73b133299b529ba62d32671ea90ae927658162b5277 Match JSON responses with states and compare against decision::exponent_sum
     pub fn read_totals(&self, states: &[[u64; 3]], lines: &mut std::str::Lines<'_>) -> Result<u64> {
         let initial = decision::exponent_sum(self.initial).ok_or("invalid initial state")?;
-        if states.len() != self.expected.iter().filter(|row| row.1).count() + 1 {
+        if states.len() as u64 != self.initial[0] + self.initial[1] + 1 {
             return Err("wrong number of states".into());
         }
         for (i, &state) in states.iter().enumerate() {
@@ -153,7 +149,7 @@ impl Trace {
 
     /// Drive the reviewed circuit from its own previous output. Reported
     /// witnesses are observations to check, never the source of the state.
-    // verus-boundary 005583558d53c3bee78b3b623f054da73e45dd246c0325c0c407570758f232a4 Decode and authenticate OC01, JSON fields and wire indices for append_gates and same_run
+    // verus-boundary 8f9132c363e3797a0ccb5be526d1343fb9cce766d8224fb5629c93b5db95ae02 Decode and authenticate OC01, JSON fields and wire indices for append_gates and ordered_run
     pub fn recompute(
         &self,
         circuit: &[u8],
@@ -247,7 +243,7 @@ impl Trace {
                 None
             };
         }
-        if next.is_some() || !decision::same_run(&self.expected, &rows) {
+        if next.is_some() || !decision::ordered_run(self.initial, &rows) {
             return Err("circuit differs from ordered checkpoint replay".into());
         }
         Ok(())

@@ -8,6 +8,7 @@
       "behavior": "科学包产出无导入 MM0、MMB、Rust 和定理图。MM0 实例以观测为前提。有限电路覆盖全部满足前提的输入。",
       "acceptance": [
         "每个函数执行 5000 组差分，核对具体加法和守卫分数转移的见证。",
+        "对 [5/2,5/3] 从起点直接核对每条原生记录和电路重放结果。Verus 检查每个检查点、首条匹配、失败时状态不变、尝试次数和连续两次失败后停机。",
         "用 fold 累加八槽指数，每槽 0 至 65,535。生产库复核 [5/2,5/3] 的起点和每次命中后状态的指数和与起点相同。起点 [4,6,0] 的和为 10。",
         "核对三轴坐标 (x,y,z) 变为 (y,z,x)，其正基向量像依次为 Z、X、Y。三次置换回到原坐标。",
         "按最低有效字在前的顺序传递多字格点。检查 128 位前移的低字进位和 256 位后移的连续借位，保留独立寄存器语义。",
@@ -30,7 +31,8 @@
         "https://github.com/the-omega-institute/omegammX/issues/33",
         "https://github.com/the-omega-institute/omegammX/issues/35",
         "https://github.com/the-omega-institute/omegammX/issues/39",
-        "https://github.com/the-omega-institute/omegammX/issues/43"
+        "https://github.com/the-omega-institute/omegammX/issues/43",
+        "https://github.com/the-omega-institute/omegammX/issues/65"
       ]
     },
     {
