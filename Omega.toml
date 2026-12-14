@@ -1,6 +1,6 @@
 # Development candidates only. The L0 maintainer controls the release freeze.
 omegamm0 = "b47840624df0d46149ae849ebffc78e64353487d"
-omegalang = "d65f0e080c3912e37bac2127434bf66c9eb69613"
+omegalang = "24534189bbe4ac0f2388af714bf8d29c36866feb"
 genesis_sha256 = "b557b10b3fea4c2093cdf047bfd69127f3ec264f77ca9c9c9192e29fb3b9e825"
 mm0_rs = "741fc4ba9b64d1237a641372341aeff2987c45b3"
 mm0_c = "0d414c0bfdaaeb7fea571895127abc1fa5a3d956"
