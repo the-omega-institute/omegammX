@@ -83,9 +83,9 @@ pub struct Packed {
 const GROUPS: [u64; 5] = [INITIAL[0], INITIAL[1], INITIAL[1], 1, 1];
 
 impl Packed {
-    // verus-boundary 0aa464a4c3859833f3f0df9760a6f0d9c00ef1884e69ea460543a63196046576 Decode the pinned OC01 circuit and reject reserved, absent and malformed output wires
+    // verus-boundary 844ee80bae2455989bdcf85cd14bbc87036386f982f942db263164cdc295804e Decode the pinned OC01 circuit and reject reserved, absent and malformed output wires
     pub fn decode(circuit: &[u8], outputs: &[u8]) -> Result<Self> {
-        let circuit = trace::Circuit::decode(circuit)?;
+        let circuit = trace::Circuit::decode(circuit, 576)?;
         let map: trace::Outputs = serde_json::from_slice(outputs)?;
         let valid = |n: usize| (1..579 + circuit.gates.len()).contains(&n);
         if !valid(circuit.filter)

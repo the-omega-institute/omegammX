@@ -122,7 +122,7 @@ fn compiler(work: &Path, lock: &Lock) -> Result<(PathBuf, std::ffi::OsString)> {
     Ok((lang.join("target/release/omegalang"), path))
 }
 
-// verus-boundary 3a66410aaedc56e2e4a2438ae58f128f645dcf473fc90adb67e9385c3f78a37b Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
+// verus-boundary 0dd658d5be69b2f32d6166c1f558d6e847b998503a6d11a73c59ede09ce6c518 Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let (lang, path) = compiler(work, lock)?;
     let packages = lock
@@ -178,6 +178,8 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let dest = Path::new(OUT);
     fs::create_dir_all(dest.join("cargo_ws/src"))?;
     finite::publish(&out, dest, lock)?;
+    let circuit = fs::read(dest.join("finite/clipped_gap.ocirc"))?;
+    check_gap_circuit(&circuit, &report, &GAP_CASES)?;
     // Preserve the published source pin. Compile only the alternate postcondition in scratch space.
     let source = fs::read_to_string("packages/mm1_arith/mediant.omega")?;
     let (before, after) = source
@@ -206,7 +208,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
             return Err(format!("reversed mediant contract changed {file}").into());
         }
     }
-    if mediant_wires(&report)? != mediant_wires(&alternate)? {
+    if output_wires(&report, "mediant")? != output_wires(&alternate, "mediant")? {
         return Err("reversed mediant contract changed output wiring".into());
     }
     for file in [
@@ -271,14 +273,14 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary 7ec18d7b74ad2a9f81290f24d0a3ae2ebf71360a2df0299c824a24ea40da5de3 Decode the output wire map of mediant from the compiler report
-fn mediant_wires(report: &[u8]) -> Result<Outputs> {
+// verus-boundary 545873e4f1a2748e43a1378ceba0a121dbeaabdd9a2d21d85ed3d021ff9f9f64 Decode one named output wire map from the compiler report
+fn output_wires(report: &[u8], name: &str) -> Result<Outputs> {
     serde_json::from_slice::<Report>(report)?
         .functions
         .into_iter()
-        .find(|row| row.name == "mediant")
+        .find(|row| row.name == name)
         .and_then(|row| row.finite)
-        .ok_or_else(|| "missing mediant circuit outputs".into())
+        .ok_or_else(|| format!("missing {name} circuit outputs").into())
 }
 
 // Both pipes have been closed by the time the parser returns, even on early errors.
@@ -306,7 +308,40 @@ const PAIRS: [[u8; 4]; 4] = [
     [2, 127, 3, 127],
 ];
 
-// verus-boundary 7d85a07ffca7d2f9761716f1fd9bc84ae45a3db8b7438859b0da485c04f7fddd Stream native observations and driver requests to files and publish after both successful exits
+const GAP_CASES: [[u64; 4]; 9] = [
+    [1, 0, 2, 0],
+    [0; 4],
+    [u64::MAX; 4],
+    [u64::MAX, 0, 0, 1],
+    [0, 1, u64::MAX, 0],
+    [0, 1, 1, 0],
+    [0, 3, 1, 1],
+    [u64::MAX, u64::MAX, 0, 0],
+    [3, 9, 2, 9],
+];
+
+// verus-boundary b8d6f52a37ad4c9aa482251eed4d2c2c8e69739e9e3d8f5d1a075cf8d63a802a Decode OC01 and report wires for the same independent decision used on the native driver
+pub fn check_gap_circuit(circuit: &[u8], report: &[u8], cases: &[[u64; 4]]) -> Result<()> {
+    let network = trace::Circuit::decode(circuit, 256)?;
+    let map = output_wires(report, "clipped_gap")?;
+    if map.input_bits != 256 {
+        return Err("invalid clipped_gap input width".into());
+    }
+    // OC01 wire 1 is false for every input, including untested readings.
+    if map.fallback.len() != 2 || map.fallback.iter().any(|word| word != &[1u16; 64]) {
+        return Err("clipped_gap fallback must be two constant zero words".into());
+    }
+    for &x in cases {
+        let bytes = x.into_iter().flat_map(u64::to_le_bytes).collect::<Vec<_>>();
+        let (active, result) = network.evaluate(&bytes, map.active, &map.result, &map.fallback)?;
+        if !decision::valid_gap(x, active, result) {
+            return Err(format!("invalid clipped_gap circuit output for {x:?}").into());
+        }
+    }
+    Ok(())
+}
+
+// verus-boundary 1580a84ae5544c55794c263c04d55ab0e5f9ad000de63572ed846e459ca6259b Stream native observations and driver requests to files and publish after both successful exits
 fn write_tables(
     work: &Path,
     names: &[String],
@@ -334,6 +369,10 @@ fn write_tables(
         .iter()
         .position(|name| name == "interval_step")
         .ok_or("missing interval_step")?;
+    let gap = names
+        .iter()
+        .position(|name| name == "clipped_gap")
+        .ok_or("missing clipped_gap")?;
     let mut archive = tempfile::NamedTempFile::new_in(dest)?;
     let mut input = tempfile::tempfile_in(work)?;
     let mut child = Command::new(native)
@@ -356,6 +395,9 @@ fn write_tables(
             for side in 0..=1 {
                 writeln!(stream, "{interval} {a} {b} {c} {d} {side}")?;
             }
+        }
+        for [a, b, c, d] in GAP_CASES {
+            writeln!(stream, "{gap} {a} {b} {c} {d}")?;
         }
         for axis in 1..=3 {
             writeln!(stream, "{clock} {axis}")?;
@@ -385,13 +427,17 @@ fn write_tables(
     archive.persist(dest.join("native_trace.json"))?;
     println!("Verified exponent total {sum} at {states} native states");
     println!(
+        "Verified {} clipped_gap cases in native Rust and OC01",
+        GAP_CASES.len()
+    );
+    println!(
         "Verified mediant symmetry and both interval_step directions for {} native input pairs",
         PAIRS.len()
     );
     Ok(())
 }
 
-// verus-boundary 5ee2a72ff64e1e169b705d5b0639d53b133a342521bf8b26b73fa1699b8e2494 Decode exactly the requested table rows and stream validated rat_step bytes
+// verus-boundary aa984d441c96f552fe62fa153c1b9e2dea28c98ae9211d845fa5c54038dd3ed5 Decode exactly the requested table rows and stream validated rat_step bytes
 pub fn read_tables(
     trace: &trace::Trace,
     states: usize,
@@ -413,6 +459,12 @@ pub fn read_tables(
             if !decision::valid_interval(x, active, result) {
                 return Err(format!("invalid interval_step output for {x:?}").into());
             }
+        }
+    }
+    for x in GAP_CASES {
+        let (active, result) = trace::reply(&mut output, &mut line)?;
+        if !decision::valid_gap(x, active, result) {
+            return Err(format!("invalid native clipped_gap output for {x:?}").into());
         }
     }
     let mut clock = [0; 6];

@@ -1,0 +1,14 @@
+module mm4::observer_gap;
+
+fn clipped_gap(reading:Nat[128],baseline:Nat[128]) -> (bool,Nat[128])
+    witness(reading=[0,1],baseline=[1,0])
+    requires 0 <= reading[0]
+    ensures result.0 == true ==> (reading >= baseline && result.1 == reading - baseline)
+    ensures result.0 == false ==> (exists i in 0..1 => reading < baseline) && result.1 == 0
+{
+    if reading >= baseline {
+        return (true,reading-baseline);
+    } else {
+        return (false,0);
+    }
+}

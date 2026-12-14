@@ -144,3 +144,14 @@ assert_eq!(omega_reflect_b16([3, 256]), (true, [253]));
 [Verus](src/decision.rs) 验证差分计数、提交号、签名相等、必需导出和字节边界等判断。[Rust](src/main.rs) 负责格式解析、数据关联、外部命令和输入输出。证明依赖这些观测正确。运行 `cargo test --locked` 检查解析和比较实例。
 
 [axis_cost](packages/mm4_observer/clock.omega) 用无符号条件选择计算轴成本。构建时执行生成的 Rust 库，输入依次为 1、2、3。隔离作业读取 `axis_cost.bin` 的三组执行标记和成本，分别与各轴正负两个方向的读数比较。该函数的六条 MM0 转换只覆盖输入 2、输出 1 的实例。
+
+[clipped_gap](packages/mm4_observer/clipped_gap.omega) 接受任意两个 128 位无符号数，包括零。输入依次为读数低字、读数高字、基准低字、基准高字。读数不小于基准时返回 true 和精确差值，否则返回 false 和常量零。输出也按低字在前排列。
+
+```rust
+use omega_science::omega_clipped_gap;
+assert_eq!(omega_clipped_gap([1, 0, 2, 0]), (false, [0, 0]));
+assert_eq!(omega_clipped_gap([2, 0, 2, 0]), (true, [0, 0]));
+assert_eq!(omega_clipped_gap([0, 1, 1, 0]), (true, [u64::MAX, 0]));
+```
+
+Verus 对所有输入核对生成 Rust 与[独立整数公式](src/decision.rs)。构建还对九组输入分别核对原生驱动与 OC01 电路的标志和两字结果，覆盖高低字大小关系相反、跨字借位和最大读数。失败分支的 128 位必须全部连接到 OC01 常量零线。独立验证器检查锁定的电路、见证和 LRAT 证书。源码到电路的翻译仍依赖编译器。

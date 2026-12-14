@@ -95,3 +95,9 @@ circuit_sha256 = "4fbd93d1eb57a58e2fe933c0465a9c082e23189eba95778c33e68fb804bf8f
 source = "packages/mm1_arith/interval_step.omega"
 source_sha256 = "4492225580b550f8922d23356658f46dad92071d9be600e6ef29990599fb08e6"
 inputs = [1, 3, 1, 2, 0]
+
+[clipped_gap]
+circuit_sha256 = "1a015ad2fc74b72dc652b95ccdb91b25e40038600c151b505a3713da9af94a0e"
+source = "packages/mm4_observer/clipped_gap.omega"
+source_sha256 = "2db97ca195b1c21bf11af28cc5ceada85c6116e257fd204e8a192403f2f62b9f"
+inputs = [0, 1, 1, 0]
