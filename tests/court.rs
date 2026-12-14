@@ -340,9 +340,17 @@ fn ordered_attempts_check_all_inputs_and_the_two_failed_guards() {
     assert!(ordered_run([0, 0, 2], &exact[3..]));
 }
 
+fn native_replies(rows: &[court::decision::Observation]) -> String {
+    rows.iter()
+        .map(|(_, hit, state)| format!("{hit} {state:?}\n"))
+        .collect()
+}
+
 #[test]
 fn ten_thousand_second_rule_steps_have_twenty_thousand_and_two_attempts() {
     use court::decision::{ordered_run, replay};
+    use sha2::{Digest, Sha256};
+    use std::io::Write;
     let mut rows = Vec::new();
     for t in 0..10000 {
         rows.push((0, false, [0, 10000 - t, t]));
@@ -351,6 +359,29 @@ fn ten_thousand_second_rule_steps_have_twenty_thousand_and_two_attempts() {
     rows.push((0, false, [0, 0, 10000]));
     rows.push((1, false, [0, 0, 10000]));
     assert!(ordered_run([0, 10000, 0], &rows));
+    let trace =
+        court::trace::Trace::from_checkpoints(&[[0, 0, 10000, 0], [10000, 0, 0, 10000]]).unwrap();
+    let replies = native_replies(&rows);
+    let mut archive = Sha256::new();
+    let mut queries = Sha256::new();
+    let states = trace
+        .drive(
+            std::io::sink(),
+            replies.as_bytes(),
+            &mut archive,
+            7,
+            &mut queries,
+        )
+        .unwrap();
+    assert_eq!(states, 10001);
+    let mut expected = Sha256::new();
+    serde_json::to_writer(&mut expected, &rows).unwrap();
+    assert_eq!(archive.finalize(), expected.finalize());
+    let mut expected = Sha256::new();
+    for t in 0..=10000 {
+        writeln!(expected, "7 0 {} {t} 0 0 0 0 0", 10000 - t).unwrap();
+    }
+    assert_eq!(queries.finalize(), expected.finalize());
     rows[10000].2[1] -= 1;
     assert!(!ordered_run([0, 10000, 0], &rows));
     let mut points = [
@@ -411,28 +442,67 @@ fn total_requests_follow_only_successful_transitions() {
     ];
     trace.check_native(&attempts).unwrap();
     let mut input = Vec::new();
-    let states = trace.write_totals(&attempts, 7, &mut input).unwrap();
+    let replies = "true [0,1,3]\nfalse [0,1,3]\ntrue [0,0,4]\nfalse [0,0,4]\nfalse [0,0,4]\n";
+    let mut archive = Vec::new();
+    let states = trace
+        .drive(
+            std::io::sink(),
+            replies.as_bytes(),
+            &mut archive,
+            7,
+            &mut input,
+        )
+        .unwrap();
+    assert_eq!(states, 3);
+    assert_eq!(archive, serde_json::to_vec(&attempts).unwrap());
     assert_eq!(
         input,
         b"7 1 1 2 0 0 0 0 0\n7 0 1 3 0 0 0 0 0\n7 0 0 4 0 0 0 0 0\n"
     );
-    let mut lines = "true [4]\ntrue [4]\ntrue [4]\nclock".lines();
-    trace.read_totals(&states, &mut lines).unwrap();
-    assert_eq!(lines.next(), Some("clock"));
-    for bad in ["false [4]", "true [5]", "true [4,4]", "true 4", ""] {
-        let output = format!("true [4]\n{bad}\ntrue [4]");
-        assert!(trace.read_totals(&states, &mut output.lines()).is_err());
+    let mut lines = "true [4]\ntrue [4]\ntrue [4]\nclock".as_bytes();
+    assert_eq!(trace.read_totals(states, &mut lines).unwrap(), 4);
+    assert_eq!(lines, b"clock");
+    for count in [2, 4] {
+        let data = "true [4]\n".repeat(count);
+        assert!(trace.read_totals(count, &mut data.as_bytes()).is_err());
     }
+    for i in 0..states {
+        for bad in ["false [4]", "true [5]", "true [4,4]", "true 4", ""] {
+            let mut rows = ["true [4]"; 3];
+            rows[i] = bad;
+            assert!(
+                trace
+                    .read_totals(states, &mut rows.join("\n").as_bytes())
+                    .is_err()
+            );
+        }
+    }
+    let invalid = replies.replacen("[0,1,3]", "[0,1,4]", 1);
+    let mut queued = Vec::new();
     assert!(
         trace
-            .read_totals(&states, &mut "true [4]\ntrue [4]".lines())
+            .drive(
+                std::io::sink(),
+                invalid.as_bytes(),
+                std::io::sink(),
+                7,
+                &mut queued,
+            )
             .is_err()
     );
-    let invalid = [[1, 1, 2], [0, 1, 4], [0, 0, 4]];
-    for value in [4, 5] {
-        let data = format!("true [4]\ntrue [{value}]\ntrue [4]");
-        assert!(trace.read_totals(&invalid, &mut data.lines()).is_err());
-    }
+    assert_eq!(queued, b"7 1 1 2 0 0 0 0 0\n");
+    // Both streams fit the buffer. The short write only surfaces during flush.
+    let drive = |archive: &mut [u8], queries: &mut [u8]| {
+        trace.drive(
+            std::io::sink(),
+            replies.as_bytes(),
+            std::io::BufWriter::new(archive),
+            7,
+            std::io::BufWriter::new(queries),
+        )
+    };
+    assert!(drive(&mut [0; 1], &mut [0; 128]).is_err());
+    assert!(drive(&mut [0; 128], &mut [0; 1]).is_err());
 }
 
 #[test]
@@ -442,7 +512,16 @@ fn native_chain_consumes_each_reply_and_checks_halt() {
     let replies =
         "true [0, 1, 1]\nfalse [0, 1, 1]\ntrue [0, 0, 2]\nfalse [0, 0, 2]\nfalse [0, 0, 2]\n";
     let mut requests = Vec::new();
-    let rows = trace.drive(&mut requests, replies.as_bytes()).unwrap();
+    let mut archive = Vec::new();
+    let drive = |requests: &mut Vec<u8>, data: &str, json: &mut Vec<u8>| {
+        trace.drive(requests, data.as_bytes(), json, 7, std::io::sink())
+    };
+    assert_eq!(drive(&mut requests, replies, &mut archive).unwrap(), 3);
+    assert_eq!(
+        archive,
+        b"[[0,true,[0,1,1]],[0,false,[0,1,1]],[1,true,[0,0,2]],[0,false,[0,0,2]],[1,false,[0,0,2]]]"
+    );
+    let rows: Vec<court::decision::Observation> = serde_json::from_slice(&archive).unwrap();
     assert_eq!(
         String::from_utf8(requests).unwrap(),
         concat!(
@@ -454,15 +533,25 @@ fn native_chain_consumes_each_reply_and_checks_halt() {
         )
     );
     trace.check_native(&rows).unwrap();
+    let padded = |n: usize| {
+        let padding = " ".repeat(n - "true [0, 1, 1]\n".len());
+        replies.replacen("true ", &format!("true {padding}"), 1)
+    };
+    drive(&mut Vec::new(), &padded(128), &mut Vec::new()).unwrap();
     for invalid in [
+        padded(129),
         replies.replacen("true", "false", 1),
         replies.replacen("0, 1, 1", "1, 0, 1", 1),
         replies.replacen("false [0, 1, 1]", "false [0, 0, 1]", 1),
         replies.replacen("true", "bad", 1),
+        replies.replacen("true ", &format!("true {}", " ".repeat(4096)), 1),
+        replies.lines().take(4).collect::<Vec<_>>().join("\n"),
+        replies.replacen("false [0, 0, 2]", "true [0, 0, 2]", 1),
         replies[..replies.len() - 2].to_owned(),
+        replies.trim_end().to_owned(),
         format!("{replies}false [0, 0, 2]\n"),
     ] {
-        assert!(trace.drive(Vec::new(), invalid.as_bytes()).is_err());
+        assert!(drive(&mut Vec::new(), &invalid, &mut Vec::new()).is_err());
     }
     for index in 0..rows.len() {
         let mut wrong = rows.clone();
@@ -493,6 +582,20 @@ fn native_reader_keeps_the_second_halt_guard_across_segments() {
     rows.push((0, false, [0, 0, 128]));
     rows.push((1, false, [0, 0, 128]));
     assert_eq!(rows.len(), 257);
+
+    let replies = native_replies(&rows);
+    let mut archive = Vec::new();
+    let states = trace
+        .drive(
+            std::io::sink(),
+            std::io::BufReader::with_capacity(1, replies.as_bytes()),
+            &mut archive,
+            7,
+            std::io::sink(),
+        )
+        .unwrap();
+    assert_eq!(states, 129);
+    assert_eq!(archive, serde_json::to_vec(&rows).unwrap());
 
     let check = |attempts: &[Observation]| {
         trace.check_native_reader(serde_json::to_vec(attempts).unwrap().as_slice())
@@ -651,6 +754,62 @@ fn reference_table() -> Vec<u8> {
         }
     }
     rows
+}
+
+#[test]
+fn driver_output_requires_every_table_row_and_eof() {
+    use court::{read_tables, trace::Trace};
+    use std::fmt::Write;
+    let trace = Trace::from_checkpoints(&[[0, 1, 0, 0], [1, 0, 0, 1]]).unwrap();
+    let mut data = "true [1]\ntrue [1]\n".to_owned();
+    for pair in [[2, 5], [127, 128], [254, 128], [5, 254]] {
+        writeln!(data, "true {pair:?}\ntrue {pair:?}").unwrap();
+    }
+    data.push_str("true [3]\ntrue [1]\ntrue [2]\n");
+    let expected = reference_table();
+    for row in expected.chunks_exact(2) {
+        writeln!(data, "{} [{}]", row[0] != 0, row[1]).unwrap();
+    }
+    let mut bytes = Vec::new();
+    let (sum, clock) = read_tables(&trace, 2, data.as_bytes(), &mut bytes).unwrap();
+    assert_eq!(sum, 1);
+    assert_eq!(clock, [1, 3, 1, 1, 1, 2]);
+    assert_eq!(bytes, expected);
+    let reject = |s: &str| assert!(read_tables(&trace, 2, s.as_bytes(), std::io::sink()).is_err());
+    reject(data.strip_prefix("true [1]\n").unwrap());
+    reject(&format!("true [1]\n{data}"));
+    reject(&data.replacen("true [2, 5]", "false [2, 5]", 1));
+    reject(&data.replacen("true [3]", "true [1]", 1));
+    reject(&data.replacen("false [0]", "false [1]", 1));
+    reject(data.strip_suffix("true [0]\n").unwrap());
+    reject(data.trim_end());
+    reject(&format!("{data}true [0]\n"));
+    assert!(read_tables(&trace, 2, data.as_bytes(), &mut [0u8; 1][..]).is_err());
+    assert!(!court::decision::valid_rat_row(65280, 1, 255));
+}
+
+#[test]
+#[cfg(unix)]
+fn driver_waits_even_after_parse_failure_and_requires_success() {
+    use court::finish_driver;
+    use std::os::unix::process::ExitStatusExt;
+    use std::process::ExitStatus;
+    for parsed in [true, false] {
+        for code in [0, 1] {
+            let mut waited = false;
+            let result =
+                finish_driver("mock", parsed.then_some(()).ok_or("bad row".into()), || {
+                    waited = true;
+                    Ok(ExitStatus::from_raw(code << 8))
+                });
+            assert!(waited);
+            assert_eq!(result.is_ok(), parsed && code == 0);
+            if !parsed {
+                assert!(result.unwrap_err().to_string().contains("bad row"));
+            }
+        }
+    }
+    assert!(finish_driver("mock", Ok(()), || Err(std::io::Error::other("wait failed"))).is_err());
 }
 
 #[test]

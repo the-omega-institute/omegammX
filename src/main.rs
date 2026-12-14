@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
     env, fs,
+    io::{BufRead, BufReader, BufWriter, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -95,7 +96,7 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary fd92520b78a22dc63611693e128165784f2a5cd3d218e9d09ea60e62110146da Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
+// verus-boundary 65861d12596678b96c89a4eeed51d36397eb973d2ce4604b557428361ad24bad Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
@@ -239,23 +240,8 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     }
     let names = ["transfer3".to_owned()];
     check_report(&fs::read(dir.join("report.json"))?, &names, &names)?;
-    let mut child = Command::new(dir.join("native"))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()?;
-    let rows = trace.drive(
-        child.stdin.take().expect("piped native input"),
-        std::io::BufReader::new(child.stdout.take().expect("piped native output")),
-    );
-    // Join even when a response failed to parse. Both pipes are closed by drive.
-    let status = child.wait()?;
-    if !status.success() {
-        return Err(format!("native trace exited {status}").into());
-    }
-    let rows = rows?;
-    write_tables(work, &lock.functions, dest, &trace, &rows)?;
-    println!("Executed {} ordered native attempts", rows.len());
-    fs::write(dest.join("native_trace.json"), serde_json::to_vec(&rows)?)?;
+    write_tables(work, &lock.functions, dest, &trace, &dir.join("native"))?;
+    println!("Executed {} ordered native attempts", trace.inputs().len());
     fs::copy(dir.join("report.json"), dest.join("discovery_trace.json"))?;
     let parts = dest.join("discovery_trace");
     fs::create_dir(&parts)?;
@@ -284,15 +270,39 @@ fn mediant_wires(report: &[u8]) -> Result<Outputs> {
         .ok_or_else(|| "missing mediant circuit outputs".into())
 }
 
-// verus-boundary de5b2326b811898fd3ebe9ddfee1806153f4eaebeba7177c31c5296c4b897741 Dispatch total, mediant, axis and arithmetic queries to the compiled library driver
+// Both pipes have been closed by the time the parser returns, even on early errors.
+// verus-boundary 9eb9c47750b203c970f8ceda8e19a7eff9739a564bc0dfc264c0e105e81e0692 Join a driver before returning its decoded output or reporting a failed exit
+pub fn finish_driver<T>(
+    name: &str,
+    result: Result<T>,
+    wait: impl FnOnce() -> std::io::Result<std::process::ExitStatus>,
+) -> Result<T> {
+    let status = wait()?;
+    if !status.success() {
+        return Err(match result {
+            Err(error) => format!("{name} exited {status}: {error}"),
+            Ok(_) => format!("{name} exited {status}"),
+        }
+        .into());
+    }
+    result
+}
+
+const PAIRS: [[u8; 4]; 4] = [
+    [1, 3, 1, 2],
+    [0, 1, 127, 127],
+    [127, 127, 127, 1],
+    [2, 127, 3, 127],
+];
+
+// verus-boundary 36b34679fc8374e6e6aa05d028d0eb12995e2d83fc6f3761126b4f12f6addbde Stream native observations and driver requests to files and publish after both successful exits
 fn write_tables(
     work: &Path,
     names: &[String],
     dest: &Path,
     trace: &trace::Trace,
-    attempts: &[decision::Observation],
+    native: &Path,
 ) -> Result<()> {
-    use std::io::Write;
     let id = names
         .iter()
         .position(|name| name == "rat_step")
@@ -309,17 +319,23 @@ fn write_tables(
         .iter()
         .position(|name| name == "mediant")
         .ok_or("missing mediant")?;
-    let pairs = [
-        [1, 3, 1, 2],
-        [0, 1, 127, 127],
-        [127, 127, 127, 1],
-        [2, 127, 3, 127],
-    ];
+    let mut archive = tempfile::NamedTempFile::new_in(dest)?;
     let mut input = tempfile::tempfile_in(work)?;
-    let states = trace.write_totals(attempts, total, &mut input)?;
+    let mut child = Command::new(native)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let result = trace.drive(
+        BufWriter::new(child.stdin.take().expect("piped native input")),
+        BufReader::new(child.stdout.take().expect("piped native output")),
+        BufWriter::new(&mut archive),
+        total,
+        BufWriter::new(&mut input),
+    );
+    let states = finish_driver("native trace", result, || child.wait())?;
     {
-        let mut stream = std::io::BufWriter::new(&mut input);
-        for [a, b, c, d] in pairs {
+        let mut stream = BufWriter::new(&mut input);
+        for [a, b, c, d] in PAIRS {
             writeln!(stream, "{mediant} {a} {b} {c} {d}")?;
             writeln!(stream, "{mediant} {c} {d} {a} {b}")?;
         }
@@ -334,54 +350,68 @@ fn write_tables(
         stream.flush()?;
     }
     std::io::Seek::rewind(&mut input)?;
-    let output = Command::new(work.join("compiled/release/omega_science"))
+    let mut arithmetic = tempfile::NamedTempFile::new_in(dest)?;
+    let mut child = Command::new(work.join("compiled/release/omega_science"))
         .stdin(input)
-        .stderr(std::process::Stdio::inherit())
-        .output()?;
-    if !output.status.success() {
-        return Err(format!("table driver exited {}", output.status).into());
-    }
-    let mut lines = std::str::from_utf8(&output.stdout)?.lines();
-    let sum = trace.read_totals(&states, &mut lines)?;
-    println!(
-        "Verified exponent total {sum} at {} native states",
-        states.len()
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let result = read_tables(
+        trace,
+        states,
+        BufReader::new(child.stdout.take().expect("piped table output")),
+        BufWriter::new(&mut arithmetic),
     );
-    for [a, b, c, d] in pairs {
-        let mut read_pair = || -> Result<[u8; 2]> {
-            let result = lines
-                .next()
-                .and_then(|line| line.strip_prefix("true "))
-                .ok_or("missing successful mediant output")?;
-            Ok(serde_json::from_str(result)?)
-        };
-        let [p, q] = read_pair()?;
-        let [r, s] = read_pair()?;
-        if !decision::mediant_lane(a, c, p, r) || !decision::mediant_lane(b, d, q, s) {
+    let (sum, clock) = finish_driver("table driver", result, || child.wait())?;
+    fs::write(dest.join("axis_cost.bin"), clock)?;
+    arithmetic.persist(dest.join("rat_step.bin"))?;
+    archive.persist(dest.join("native_trace.json"))?;
+    println!("Verified exponent total {sum} at {states} native states");
+    println!(
+        "Verified mediant symmetry for {} native input pairs",
+        PAIRS.len()
+    );
+    Ok(())
+}
+
+// verus-boundary 3c68c24e4f972a5dcb6427b577840cf13020a0e0bb8cb48b48e968f0e517a25c Decode exactly the requested table rows and stream validated rat_step bytes
+pub fn read_tables(
+    trace: &trace::Trace,
+    states: usize,
+    mut output: impl BufRead,
+    mut arithmetic: impl Write,
+) -> Result<(u64, [u8; 6])> {
+    let sum = trace.read_totals(states, &mut output)?;
+    let mut line = String::new();
+    for [a, b, c, d] in PAIRS {
+        let (ab, [p, q]) = trace::reply(&mut output, &mut line)?;
+        let (ba, [r, s]) = trace::reply(&mut output, &mut line)?;
+        if !ab || !ba || !decision::mediant_lane(a, c, p, r) || !decision::mediant_lane(b, d, q, s)
+        {
             return Err("invalid mediant or swapped input result".into());
         }
     }
-    println!(
-        "Verified mediant symmetry for {} native input pairs",
-        pairs.len()
-    );
-    let mut rows = Vec::with_capacity(6 + 130560);
-    for line in lines {
-        let (flag, result) = line.split_once(' ').ok_or("missing result")?;
-        rows.push(u8::from(flag.parse::<bool>()?));
-        let [digit]: [u8; 1] = serde_json::from_str(result)?;
-        rows.push(digit);
+    let mut clock = [0; 6];
+    for row in clock.chunks_exact_mut(2) {
+        let (active, [cost]) = trace::reply(&mut output, &mut line)?;
+        row.copy_from_slice(&[u8::from(active), cost]);
     }
-    let (clock, arithmetic) = rows.split_at_checked(6).ok_or("missing clock output")?;
-    if !decision::valid_clock(clock) {
+    if !decision::valid_clock(&clock) {
         return Err("invalid axis_cost output".into());
     }
-    if !decision::valid_table(arithmetic) {
-        return Err("invalid rat_step output".into());
+    for i in 0..65280 {
+        let (active, [digit]) =
+            trace::reply(&mut output, &mut line).map_err(|e| format!("rat_step row {i}: {e}"))?;
+        let flag = u8::from(active);
+        if !decision::valid_rat_row(i, flag, digit) {
+            return Err(format!("invalid rat_step output at row {i}").into());
+        }
+        arithmetic.write_all(&[flag, digit])?;
     }
-    fs::write(dest.join("axis_cost.bin"), clock)?;
-    fs::write(dest.join("rat_step.bin"), arithmetic)?;
-    Ok(())
+    if !output.fill_buf()?.is_empty() {
+        return Err("extra table driver response".into());
+    }
+    arithmetic.flush()?;
+    Ok((sum, clock))
 }
 
 // verus-boundary 2f0c102a645710638a3815ccb45dfef0235feca0f3468532ba5e8d837ec5955a Decode compiler JSON and select coverage and expected output wires by function name
