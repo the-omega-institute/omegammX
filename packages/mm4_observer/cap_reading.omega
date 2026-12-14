@@ -1,0 +1,10 @@
+module mm4::cap;
+
+// Each input uses two words, least significant first.
+fn cap_reading(reading:Nat[128], ceiling:Nat[128]) -> Nat[128]
+    witness(reading=[0,1],ceiling=[1,0])
+    requires 0 <= reading[0]
+    ensures result == select(reading <= ceiling, reading, ceiling)
+{
+    return select(reading <= ceiling, reading, ceiling);
+}

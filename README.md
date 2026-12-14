@@ -224,4 +224,10 @@ input. The independent job checks all three flag and cost pairs in
 `axis_cost.bin` against both directions of each axis. The six MM0
 conversions for this function cover the specific input 2 and result 1.
 
+[cap_reading](packages/mm4_observer/cap_reading.omega) returns the smaller
+of an unsigned 128-bit reading and an explicit ceiling. Each number uses
+two 64-bit words, low word first. For the input `[0, 1, 1, 0]` the
+reading is 2^64 and the ceiling is 1. The result is `[1, 0]`.
+The comparison uses both words. It leaves the clock costs unchanged.
+
 [Verus](src/decision.rs) checks the runtime decisions for differential counts, revision pins, signature equality, required exports and byte ranges. [Rust](src/main.rs) handles file formats, joins, external commands and I/O. The proof assumes those observations are correct. Run `cargo test --locked` for concrete parser and comparison examples.
