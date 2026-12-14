@@ -45,6 +45,16 @@ at 2 is -1. Zero has no finite valuation. Composite bases are rejected.
 The table covers this finite domain. The MM0 statements cover the specific
 conversions recorded by the compiler.
 
+## Chrono Harness
+
+The [Chrono Harness upgrade](https://github.com/the-omega-institute/omegamm0/issues/23)
+covers three repositories. This repository (`omegammX`) supplies the science packages.
+[omegalang](https://github.com/the-omega-institute/omegalang) compiles them and
+[omegamm0](https://github.com/the-omega-institute/omegamm0) independently verifies
+their certificates. The [tool settings](.chrono-harness/template-answers.yml)
+pin Copier 0.2.0 and Runner 0.1.50 for local and CI checks. The compiler and
+kernel revisions in [Omega.toml](Omega.toml) stay unchanged.
+
 ## Reproduce a result
 
 The kernel has zero axioms. Each public MM0 statement is a conditional conversion for a concrete witness or trace step. Its expected observation is a hypothesis. The `_sound` label covers that instance only. The static checks and sampled runs supply separate evidence about the program. They do not establish a theorem for all inputs.
