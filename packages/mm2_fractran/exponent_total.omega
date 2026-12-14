@@ -1,0 +1,9 @@
+module mm2::fractran;
+
+fn exponent_total(x: Reg[8]) -> U64
+    witness(x=[4,6,0,0,0,0,0,0])
+    requires forall i in 0..8 => x[i] <= 65535
+    ensures result == 0 + x[0] + x[1] + x[2] + x[3] + x[4] + x[5] + x[6] + x[7]
+{
+    return fold(i in 0..8, n:U64=0 => n+x[i]);
+}

@@ -95,7 +95,7 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary f9e55211cf6130bc73650c9922390af954ded324c6ab7a97aa7ffb89bf094263 Run the compiler, Verus and Cargo and publish their artifacts
+// verus-boundary 0cc0a6e940e4494e80d3a61034e4c8de765fa27848952a2008e02e749494529d Run the compiler, Verus and Cargo and publish their artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
@@ -166,7 +166,6 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     let dest = Path::new(OUT);
     fs::create_dir_all(dest.join("cargo_ws/src"))?;
     finite::publish(&out, dest, lock)?;
-    write_tables(work, &lock.functions, dest)?;
     for file in [
         "cargo_ws/Cargo.toml",
         "cargo_ws/Cargo.lock",
@@ -226,6 +225,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
         return Err(format!("native trace exited {status}").into());
     }
     let rows = rows?;
+    write_tables(work, &lock.functions, dest, &trace, &rows)?;
     println!("Executed {} ordered native attempts", rows.len());
     fs::write(dest.join("native_trace.json"), serde_json::to_vec(&rows)?)?;
     for (src, ext) in [
@@ -239,8 +239,14 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary 0b624baf3dd2b7c58d5520fb093b17d4d6286a0f2e4448f0d93dacac2ccc7e2d Decode generated axis and arithmetic rows for independent table checks
-fn write_tables(work: &Path, names: &[String], dest: &Path) -> Result<()> {
+// verus-boundary d31383b74f775e5f0ac13e10cdacd5120d22700c82d5d377e3b7f5735e2469d5 Dispatch total, axis and arithmetic queries to the compiled library driver
+fn write_tables(
+    work: &Path,
+    names: &[String],
+    dest: &Path,
+    trace: &trace::Trace,
+    attempts: &[decision::Observation],
+) -> Result<()> {
     use std::io::Write;
     let id = names
         .iter()
@@ -250,7 +256,12 @@ fn write_tables(work: &Path, names: &[String], dest: &Path) -> Result<()> {
         .iter()
         .position(|name| name == "axis_cost")
         .ok_or("missing axis_cost")?;
+    let total = names
+        .iter()
+        .position(|name| name == "exponent_total")
+        .ok_or("missing exponent_total")?;
     let mut input = tempfile::tempfile_in(work)?;
+    let states = trace.write_totals(attempts, total, &mut input)?;
     {
         let mut stream = std::io::BufWriter::new(&mut input);
         for axis in 1..=3 {
@@ -271,8 +282,14 @@ fn write_tables(work: &Path, names: &[String], dest: &Path) -> Result<()> {
     if !output.status.success() {
         return Err(format!("table driver exited {}", output.status).into());
     }
+    let mut lines = std::str::from_utf8(&output.stdout)?.lines();
+    let sum = trace.read_totals(&states, &mut lines)?;
+    println!(
+        "Verified exponent total {sum} at {} native states",
+        states.len()
+    );
     let mut rows = Vec::with_capacity(6 + 130560);
-    for line in std::str::from_utf8(&output.stdout)?.lines() {
+    for line in lines {
         let (flag, result) = line.split_once(' ').ok_or("missing result")?;
         rows.push(u8::from(flag.parse::<bool>()?));
         let [digit]: [u8; 1] = serde_json::from_str(result)?;

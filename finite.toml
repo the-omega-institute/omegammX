@@ -71,3 +71,9 @@ circuit_sha256 = "cf1cff4958bf83afafd2efc4e39c46b30197b50ecb156c71a1eff41bbca529
 source = "packages/mm3_octarcon/cycle_axes.omega"
 source_sha256 = "c92ed6b03956a73bdf0370eb3da92bcacbc3b781b0a46443110d810ba7efd130"
 inputs = [1, 2, 3]
+
+[exponent_total]
+circuit_sha256 = "3f84fff8cabf34cf2627166ff9c316e6977f80a57f0ab0126fcbb840250672f9"
+source = "packages/mm2_fractran/exponent_total.omega"
+source_sha256 = "e6ba1428fe3e53089476cc0124a371c4c63ae4da49ad2c3f017381bf8bf88743"
+inputs = [4, 6, 0, 0, 0, 0, 0, 0]
