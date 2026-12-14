@@ -373,9 +373,10 @@ fn ten_steps_require_all_earlier_guards_and_both_halt_guards() {
     assert_eq!(decision::step([4, 6, 0]), Some((0, [3, 6, 1])));
     assert_eq!(decision::step([0, 6, 4]), Some((1, [0, 5, 5])));
     assert_eq!(decision::step([0, 0, 10]), None);
-    assert_eq!(trace.inputs.len(), 18);
+    let inputs = trace.inputs().collect::<Vec<_>>();
+    assert_eq!(inputs.len(), 18);
     assert_eq!(
-        &trace.inputs[3..6],
+        &inputs[3..6],
         [
             [1, 6, 3, 1, 0, 0, 0, 0, 1],
             [0, 6, 4, 1, 0, 0, 0, 0, 1],
@@ -383,7 +384,7 @@ fn ten_steps_require_all_earlier_guards_and_both_halt_guards() {
         ]
     );
     assert_eq!(
-        &trace.inputs[16..],
+        &inputs[16..],
         [[0, 0, 10, 1, 0, 0, 0, 0, 1], [0, 0, 10, 0, 1, 0, 0, 0, 1]]
     );
     assert_eq!(trace.segment(0).unwrap().declarations.lines().count(), 207);
@@ -481,24 +482,92 @@ fn native_chain_consumes_each_reply_and_checks_halt() {
 }
 
 #[test]
+fn native_reader_keeps_the_second_halt_guard_across_segments() {
+    use court::{decision::Observation, trace::Trace};
+    let trace = Trace::from_checkpoints(&[[0, 1, 127, 0], [128, 0, 0, 128]]).unwrap();
+    let mut rows: Vec<Observation> = vec![(0, true, [0, 127, 1])];
+    for e5 in 1..=127 {
+        rows.push((0, false, [0, 128 - e5, e5]));
+        rows.push((1, true, [0, 127 - e5, e5 + 1]));
+    }
+    rows.push((0, false, [0, 0, 128]));
+    rows.push((1, false, [0, 0, 128]));
+    assert_eq!(rows.len(), 257);
+
+    let check = |attempts: &[Observation]| {
+        trace.check_native_reader(serde_json::to_vec(attempts).unwrap().as_slice())
+    };
+    check(&rows).unwrap();
+    for (index, replacement) in [
+        (254, (1, true, [0, 1, 127])),
+        (255, (0, false, [0, 1, 127])),
+        (256, (0, false, [0, 0, 128])),
+        (256, (1, true, [0, 0, 128])),
+        (256, (1, false, [0, 1, 127])),
+    ] {
+        let mut changed = rows.clone();
+        changed[index] = replacement;
+        assert!(check(&changed).is_err(), "row {index}: {replacement:?}");
+    }
+    assert!(check(&rows[..256]).is_err());
+    rows.push(rows[256]);
+    assert!(check(&rows).is_err());
+}
+
+#[test]
+fn native_reader_consumes_one_complete_json_array_across_short_reads() {
+    use court::trace::Trace;
+    use std::io::Read;
+    let trace = Trace::from_checkpoints(&[[0, 1, 0, 0], [1, 0, 0, 1]]).unwrap();
+    let valid = "[[0,true,[0,0,1]],[0,false,[0,0,1]],[1,false,[0,0,1]]]";
+    for split in 1..valid.len() {
+        let (left, right) = valid.as_bytes().split_at(split);
+        trace.check_native_reader(left.chain(right)).unwrap();
+    }
+    let check = |input: &str| trace.check_native_reader(input.as_bytes());
+    check(&format!(" \n{valid}\t\n")).unwrap();
+    for bad in [
+        "",
+        "[]",
+        "null",
+        &valid[..valid.len() - 1],
+        &valid.replace("true", "1"),
+        &format!("{valid} []"),
+        &format!("{valid}!"),
+    ] {
+        assert!(check(bad).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
 fn long_trace_keeps_every_attempt_across_segments() {
     use court::trace::Trace;
     let trace = Trace::from_checkpoints(&[[0, 0, 186, 0], [186, 0, 0, 186]]).unwrap();
-    assert_eq!(trace.inputs.len(), 374);
-    assert_eq!(trace.inputs[255], [0, 59, 127, 0, 1, 0, 0, 0, 1]);
-    assert_eq!(trace.inputs[256], [0, 58, 128, 1, 0, 0, 0, 0, 1]);
+    let mut inputs = trace.inputs();
+    assert_eq!(inputs.len(), 374);
+    assert_eq!(inputs.nth(255).unwrap(), [0, 59, 127, 0, 1, 0, 0, 0, 1]);
+    assert_eq!(inputs.next().unwrap(), [0, 58, 128, 1, 0, 0, 0, 0, 1]);
     let first = trace.segment(0).unwrap();
     let last = trace.segment(256).unwrap();
     assert_eq!(first.declarations.lines().count(), 2816);
     assert_eq!(last.declarations.lines().count(), 1291);
     assert!(last.commands.contains("replay373_sound"));
     assert!(trace.segment(374).is_err());
-    assert_eq!(trace.files().len(), 6);
-    let mut missing = trace.files();
-    assert!(missing.remove(std::ffi::OsStr::new("256.mmb")));
-    assert_ne!(trace.files(), missing);
-    missing.insert("512.mmb".into());
-    assert_ne!(trace.files(), missing);
+    let check = |files: &[&str]| trace.check_files(files.iter().map(|s| Ok(s.into())));
+    let mut files = ["0.mm1", "256.mm0", "0.mmb", "256.mm1", "0.mm0", "256.mmb"];
+    check(&files).unwrap();
+    assert!(check(&files[..5]).is_err());
+    for name in [
+        "512.mmb",
+        "255.mmb",
+        "0256.mmb",
+        "+256.mmb",
+        "256.mm2",
+        "256.mmb.bak",
+    ] {
+        files[5] = name;
+        assert!(check(&files).is_err(), "{name}");
+    }
     use sha2::{Digest, Sha256};
     let hash = format!("{:x}", Sha256::digest(b"tactic"));
     let commands = format!("\ntactic\ndo {{\n{}", first.commands);
@@ -511,14 +580,27 @@ fn long_trace_keeps_every_attempt_across_segments() {
     );
     assert!(last.bind("", &last.declarations, &commands, &hash).is_err());
     let boundary = Trace::from_checkpoints(&[[0, 0, 127, 0], [127, 0, 0, 127]]).unwrap();
-    assert_eq!(boundary.inputs.len(), 256);
-    assert_eq!(boundary.files().len(), 3);
+    assert_eq!(boundary.inputs().len(), 256);
+    boundary
+        .check_files(
+            ["0.mm0", "0.mm1", "0.mmb"]
+                .into_iter()
+                .map(|s| Ok(s.into())),
+        )
+        .unwrap();
     let split = Trace::from_checkpoints(&[[0, 1, 127, 0], [128, 0, 0, 128]]).unwrap();
-    assert_eq!(split.inputs.len(), 257);
+    assert_eq!(split.inputs().len(), 257);
+    assert_eq!(
+        split.inputs().nth(256).unwrap(),
+        [0, 0, 128, 0, 1, 0, 0, 0, 1]
+    );
     assert_eq!(split.segment(256).unwrap().declarations.lines().count(), 8);
     let max = Trace::from_checkpoints(&[[0, 0, 10000, 0], [10000, 0, 0, 10000]]).unwrap();
-    assert_eq!(max.inputs.len(), 20002);
-    assert_eq!(max.files().len(), 79 * 3);
+    assert_eq!(max.inputs().len(), 20002);
+    max.check_files((0..79).flat_map(|i| {
+        ["mm0", "mm1", "mmb"].map(move |ext| Ok(format!("{}.{ext}", 256 * i).into()))
+    }))
+    .unwrap();
     assert!(
         max.segment(19968)
             .unwrap()

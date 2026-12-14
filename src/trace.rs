@@ -1,7 +1,8 @@
 //! The verifier reconstructs the ordered schedule and the exact operand
 //! stream independently of the compiler. Both sides read only the checkpoints.
 use super::{Result, decision};
-use serde::{Deserialize, Serialize};
+use serde::de::{Error, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize};
 use sha2::{Digest, Sha256};
 use std::fmt::Write;
 
@@ -30,7 +31,6 @@ struct Attempts {
 pub struct Trace {
     initial: [u64; 3],
     pub source: String,
-    pub inputs: Vec<[u64; 9]>,
 }
 
 #[derive(Default)]
@@ -39,73 +39,112 @@ pub struct Segment {
     pub commands: String,
 }
 
+impl<'de> Visitor<'de> for &Trace {
+    type Value = ();
+
+    // verus-boundary 3e680abe3422a736394bd7aafee31881778418881de52dfbdde0dafeacc352df Describe the native JSON array format to serde
+    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("an array of ordered native attempts")
+    }
+
+    // verus-boundary 692bf3b2f468eb129bd7363bc6683c18d3fc61b9134e658c3249aa414c0fcb9d Decode observations one at a time for the absolute index checked by check_attempt
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> std::result::Result<(), A::Error> {
+        let total = decision::attempt_count(self.initial);
+        let mut start = 0;
+        while let Some(end) = decision::segment_end(start, total) {
+            for i in start..end {
+                let row = seq
+                    .next_element()?
+                    .ok_or_else(|| A::Error::invalid_length(i, &self))?;
+                if !decision::check_attempt(self.initial, i, row) {
+                    return Err(A::Error::custom(format!(
+                        "native attempt {i} differs from replay"
+                    )));
+                }
+            }
+            start = end;
+        }
+        if seq.next_element::<Observation>()?.is_some() {
+            return Err(A::Error::custom("extra native attempt after halt"));
+        }
+        Ok(())
+    }
+}
+
 impl Trace {
-    // verus-boundary 9b5d582bc3cebe2b5186d1dc249c75da123bd239e2e1c81f8fdbd9f99b7ae823 Map decision::step transitions to named Omega witness statements
+    // verus-boundary 450ddd24f51d3223f96688f6097475bf6faebde9b0f0f3f664df7039e9faf920 Read initial registers after decision::replay validates the ordered checkpoints
     pub fn from_checkpoints(points: &[[u64; 4]]) -> Result<Self> {
         if !decision::replay(points) {
             return Err("invalid checkpoint sequence or missing halt".into());
         }
         let [_, a, b, c] = points[0];
-        let mut s = [a, b, c];
         let mut log = Self {
-            initial: s,
+            initial: [a, b, c],
             source: "module mm2::replay;\n".into(),
-            inputs: Vec::new(),
         };
-        for _ in 0..=a + b {
-            let next = decision::step(s);
-            for k in 0..=next.map_or(1, |(rule, _)| rule) {
-                log.inputs.push([
-                    s[0],
-                    s[1],
-                    s[2],
-                    u64::from(k == 0),
-                    u64::from(k == 1),
-                    0,
-                    0,
-                    0,
-                    1,
-                ]);
-            }
-            match next {
-                Some((_, t)) => s = t,
-                None => break,
-            }
-        }
         log.write_source()?;
         Ok(log)
     }
 
-    // verus-boundary 3530134eff57fe3aebce24fb4a4232f43a5ce67890f6d0fe8bfb77f5905ced1c Format the independently reconstructed operand sequence one group at a time
+    // verus-boundary 71ce7db9ef3bb5c69fa0808d030f62d0029befd28b4fc57573f5cabfb4df996e Encode attempt_input as three registers, denominator and numerator for the compiler and circuit
+    pub fn inputs(&self) -> impl ExactSizeIterator<Item = [u64; 9]> {
+        let initial = self.initial;
+        (0..decision::attempt_count(initial)).map(move |i| {
+            let ([a, b, c], k) =
+                decision::attempt_input(initial, i).expect("index below attempt count");
+            [a, b, c, u64::from(k == 0), u64::from(k == 1), 0, 0, 0, 1]
+        })
+    }
+
+    // verus-boundary d7faa81f6d7e282e4e2f3cdf6660b33a237bbd10c7f278b78822048d612b82d8 Read one complete JSON sequence and reject trailing data after the closing bracket
+    pub fn check_native_reader(&self, input: impl std::io::Read) -> Result<()> {
+        let mut decoder = serde_json::Deserializer::from_reader(std::io::BufReader::new(input));
+        (&mut decoder).deserialize_seq(self)?;
+        decoder.end()?;
+        Ok(())
+    }
+
+    // verus-boundary 371087d76ecc6acabe139f74f6b83d680cb737581810d05e854c40fac4db8496 Format the independently reconstructed operand sequence one group at a time
     pub fn segment(&self, start: usize) -> Result<Segment> {
-        let end = decision::segment_end(start, self.inputs.len()).ok_or("empty segment")?;
+        let end = decision::segment_end(start, self.inputs().len()).ok_or("empty segment")?;
         let mut part = Segment::default();
-        for (i, &[a, b, c, d, e, _, _, _, _]) in self.inputs[start..end].iter().enumerate() {
-            part.attempt(
-                format!("replay{}", start + i),
-                [a, b, c],
-                [d, e, 0],
-                a >= d && b >= e,
-            )?;
+        for (i, [a, b, c, d, e, _, _, _, _]) in self.inputs().enumerate().take(end).skip(start) {
+            part.attempt(format!("replay{i}"), [a, b, c], [d, e, 0], a >= d && b >= e)?;
         }
         part.commands.push_str("};\n");
         Ok(part)
     }
 
-    // verus-boundary bfe76cf4b6973e9ae13a0f20ac09570b2a2a2b3514d68f2d869510f11c7c07f5 Derive the exact archive filenames from the number of replayed attempts
-    pub fn files(&self) -> std::collections::BTreeSet<std::ffi::OsString> {
-        let mut files = std::collections::BTreeSet::new();
-        let mut start = 0;
-        while let Some(end) = decision::segment_end(start, self.inputs.len()) {
-            for ext in ["mm0", "mm1", "mmb"] {
-                files.insert(format!("{start}.{ext}").into());
+    /// Directory entries have unique names. The verifier also opens all
+    /// three required paths per segment, so a missing member cannot pass.
+    // verus-boundary 82c4d891225bd59f48a40459f1f03329c8a2afb523e9078ad2acbabebcc79d33 Decode canonical directory entries for segment_file and inventory
+    pub fn check_files(
+        &self,
+        entries: impl Iterator<Item = std::io::Result<std::ffi::OsString>>,
+    ) -> Result<()> {
+        let total = self.inputs().len();
+        let expected = total.div_ceil(decision::SEGMENT) * 3;
+        let mut seen = 0;
+        for raw in entries {
+            let name = raw?.into_string().map_err(|_| "invalid trace filename")?;
+            let (number, ext) = name.split_once('.').ok_or("missing trace extension")?;
+            let start = number.parse::<usize>()?;
+            if !decision::segment_file(start, total)
+                || number != start.to_string()
+                || !matches!(ext, "mm0" | "mm1" | "mmb")
+                || seen >= expected
+            {
+                return Err(format!("unexpected trace certificate {name}").into());
             }
-            start = end;
+            seen += 1;
         }
-        files
+        if !decision::inventory(seen, expected) {
+            return Err("missing trace certificate files".into());
+        }
+        Ok(())
     }
 
-    // verus-boundary d994d2bd1f6afe97547ee0de239f862f4242c9c29af733ffa8721b898e721351 Drive the generated line protocol and decode its three-register responses
+    // verus-boundary 355ff948ec68aec45cfb6f948985941f05818140da9520ab191bb4d12abcc816 Drive the generated line protocol and decode its three-register responses
     pub fn drive(
         &self,
         mut input: impl std::io::Write,
@@ -115,7 +154,7 @@ impl Trace {
         let mut rule = 0;
         let mut rows = Vec::new();
         let mut reply = String::new();
-        for _ in &self.inputs {
+        for _ in 0..self.inputs().len() {
             let [a, b, c] = state;
             let [d, e] = if rule == 0 { [1, 0] } else { [0, 1] };
             writeln!(input, "0 {a} {b} {c} {d} {e} 0 0 0 1")?;
@@ -184,7 +223,7 @@ impl Trace {
 
     /// Drive the reviewed circuit from its own previous output. Reported
     /// witnesses are observations to check, never the source of the state.
-    // verus-boundary 12686c96f7bdaea57795180b8bbe246fd8d61a6e106044e36e6659ec3df37707 Decode and authenticate OC01, JSON fields and wire indices for append_gates and ordered_run
+    // verus-boundary 677fc36ff4cfb6d115bb7b9a2411001659d1b338b367d81863a3860ef1e71480 Decode and authenticate OC01, JSON fields and wire indices for append_gates and ordered_run
     pub fn recompute(
         &self,
         circuit: &[u8],
@@ -208,7 +247,7 @@ impl Trace {
             .map(|p| (word(p), word(&p[2..])))
             .collect::<Vec<_>>();
         let report: Attempts = serde_json::from_slice(report)?;
-        if !decision::inventory(report.replayed, self.inputs.len()) {
+        if !decision::inventory(report.replayed, self.inputs().len()) {
             return Err("missing or extra circuit attempts".into());
         }
         let [record] = report.functions.as_slice() else {
@@ -221,8 +260,7 @@ impl Trace {
         }
         let mut state = self.initial;
         let mut next = Some(0usize);
-        let mut rows = Vec::new();
-        for (name, expected) in self.inputs.iter().enumerate() {
+        for (name, expected) in self.inputs().enumerate() {
             let rule = next.ok_or("extra circuit attempt after halt")?;
             let [x, y, z] = state;
             let args = [
@@ -240,8 +278,8 @@ impl Trace {
                 .into_iter()
                 .flat_map(u64::to_le_bytes)
                 .collect::<Vec<_>>();
-            if expected != &args
-                || (rows.is_empty()
+            if expected != args
+                || (name == 0
                     && (record.witness != args || !decision::bound_witness(576, &bytes, witness)))
             {
                 return Err(format!("incorrect input at {name}").into());
@@ -273,7 +311,9 @@ impl Trace {
                     *v |= u64::from(bit(index)?) << i;
                 }
             }
-            rows.push((rule, hit, state));
+            if !decision::check_attempt(self.initial, name, (rule, hit, state)) {
+                return Err(format!("circuit attempt {name} differs from replay").into());
+            }
             next = if hit {
                 Some(0)
             } else if rule == 0 {
@@ -282,7 +322,7 @@ impl Trace {
                 None
             };
         }
-        if next.is_some() || !decision::ordered_run(self.initial, &rows) {
+        if next.is_some() {
             return Err("circuit differs from ordered checkpoint replay".into());
         }
         Ok(())
