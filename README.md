@@ -330,6 +330,27 @@ The comparison uses both words. It leaves the clock costs unchanged.
 and a positive 128-bit cost. A zero cost is outside the input domain.
 An unaffordable observation returns false and keeps the budget.
 Spending one unit from `[0, 1]` succeeds with `[18446744073709551615, 0]`.
+
+[clipped_gap](packages/mm4_observer/clipped_gap.omega) accepts every pair
+of unsigned 128-bit readings and baselines, including zero. The four input
+words are the reading followed by the baseline, low word first in each.
+The flag means `reading >= baseline`. The two output words encode the
+exact difference on success and the literal zero on failure.
+
+```rust
+use omega_science::omega_clipped_gap;
+assert_eq!(omega_clipped_gap([1, 0, 2, 0]), (false, [0, 0]));
+assert_eq!(omega_clipped_gap([2, 0, 2, 0]), (true, [0, 0]));
+assert_eq!(omega_clipped_gap([0, 1, 1, 0]), (true, [u64::MAX, 0]));
+```
+
+Verus checks the generated Rust against an [independent integer
+formula](src/decision.rs) for all inputs. The build also checks both
+the native driver and the OC01 output wires on nine cases, including
+opposite word orderings, a borrow and the maximum reading. All 128 fallback
+bits must use the OC01 constant-zero wire. The independent
+verifier checks the pinned circuit, witness and LRAT certificate. The
+translation to that circuit still depends on the compiler.
 The single guard compares the complete quantities before subtraction.
 
 [Verus](src/decision.rs) checks the runtime decisions for differential counts, revision pins, signature equality, required exports and byte ranges. [Rust](src/main.rs) handles file formats, joins, external commands and I/O. The proof assumes those observations are correct. Run `cargo test --locked` for concrete parser and comparison examples.

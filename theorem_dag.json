@@ -99,6 +99,50 @@
     "signature": "theorem cap_reading_witness: $ claim n0 $ > $ claim n0 $;",
     "uses": []
   },
+  "clipped_gap_sound": {
+    "signature": "theorem clipped_gap_sound: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "clipped_gap_trace1": {
+    "signature": "theorem clipped_gap_trace1: $ claim ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "clipped_gap_trace2": {
+    "signature": "theorem clipped_gap_trace2: $ claim ( b1 n0 ) $ > $ claim ( s100 n0 dead ) $;",
+    "uses": []
+  },
+  "clipped_gap_trace3": {
+    "signature": "theorem clipped_gap_trace3: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "clipped_gap_trace4": {
+    "signature": "theorem clipped_gap_trace4: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "clipped_gap_trace5": {
+    "signature": "theorem clipped_gap_trace5: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "clipped_gap_trace6": {
+    "signature": "theorem clipped_gap_trace6: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "clipped_gap_trace7": {
+    "signature": "theorem clipped_gap_trace7: $ claim ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "clipped_gap_trace8": {
+    "signature": "theorem clipped_gap_trace8: $ claim ( b1 n0 ) $ > $ claim ( s100 n0 dead ) $;",
+    "uses": []
+  },
+  "clipped_gap_trace9": {
+    "signature": "theorem clipped_gap_trace9: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "clipped_gap_witness": {
+    "signature": "theorem clipped_gap_witness: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
   "clock_gap_sound": {
     "signature": "theorem clock_gap_sound: $ claim ( b0 ( b1 n0 ) ) $ > $ claim ( s110 ( s100 n0 dead ) dead ) $;",
     "uses": []

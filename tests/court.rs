@@ -158,6 +158,58 @@ fn packed_miss_rejects_wrong_wires_and_the_last_live_column() {
 }
 
 #[test]
+fn clipped_gap_compares_whole_values_and_zeros_both_words_on_failure() {
+    use court::decision::valid_gap;
+    let max = u64::MAX;
+    for (x, active, y) in [
+        ([1, 0, 2, 0], false, [0, 0]),
+        ([0, 0, 0, 0], true, [0, 0]),
+        ([max; 4], true, [0, 0]),
+        ([max, 0, 0, 1], false, [0, 0]),
+        ([0, 1, max, 0], true, [1, 0]),
+        ([0, 1, 1, 0], true, [max, 0]),
+        ([0, 3, 1, 1], true, [max, 1]),
+        ([max, max, 0, 0], true, [max, max]),
+        ([3, 9, 2, 9], true, [1, 0]),
+    ] {
+        assert!(valid_gap(x, active, y));
+        assert!(!valid_gap(x, !active, y));
+        assert!(!valid_gap(x, active, [y[0] ^ 1, y[1]]));
+        assert!(!valid_gap(x, active, [y[0], y[1] ^ 1]));
+    }
+}
+
+#[test]
+fn clipped_gap_checks_both_circuit_branches_and_word_order() {
+    use serde_json::json;
+    // Wire 259 negates the low bit of the baseline. This suffices for these
+    // examples with baseline zero on success and three on failure.
+    let circuit = b"OC01\x00\x01\x01\0\x02\0\x01\0\x83\0\x83\0";
+    let reading = [(3..67).collect::<Vec<u16>>(), (67..131).collect()];
+    let zeros = [vec![1u16; 64], vec![1u16; 64]];
+    let cases = [[1, 0, 3, 0], [0; 4], [1, 2, 0, 0]];
+    let check = |active: u16, result: &[Vec<u16>], fallback: &[Vec<u16>]| {
+        let report = json!({"diff_test":5000, "functions":[{
+            "name":"clipped_gap", "cases":5000, "nodes":1, "obligations":1,
+            "active":2500, "fallback":2500, "finite":{
+                "input_bits":256, "active":active, "result":result, "fallback":fallback
+            }
+        }]});
+        court::check_gap_circuit(circuit, &serde_json::to_vec(&report).unwrap(), &cases)
+    };
+    check(259, &reading, &zeros).unwrap();
+    assert!(check(259, &reading, &reading).is_err());
+    let mut retained_high = zeros.clone();
+    retained_high[1] = reading[1].clone();
+    assert!(check(259, &reading, &retained_high).is_err());
+    assert!(check(1, &reading, &zeros).is_err());
+    assert!(check(259, &reading, &zeros[..1]).is_err());
+    let mut swapped = reading;
+    swapped.swap(0, 1);
+    assert!(check(259, &swapped, &zeros).is_err());
+}
+
+#[test]
 fn interval_keeps_raw_pairs_and_rejects_each_wrong_component() {
     use court::decision::valid_interval;
     for (x, out) in [
@@ -969,6 +1021,9 @@ fn driver_output_requires_every_table_row_and_eof() {
         writeln!(data, "true {pair:?}\ntrue {pair:?}").unwrap();
         writeln!(data, "true {left:?}\ntrue {right:?}").unwrap();
     }
+    data.push_str("false [0, 0]\ntrue [0, 0]\ntrue [0, 0]\nfalse [0, 0]\ntrue [1, 0]\n");
+    data.push_str("true [18446744073709551615, 0]\ntrue [18446744073709551615, 1]\n");
+    data.push_str("true [18446744073709551615, 18446744073709551615]\ntrue [1, 0]\n");
     data.push_str("true [3]\ntrue [1]\ntrue [2]\n");
     let expected = reference_table();
     for row in expected.chunks_exact(2) {
@@ -986,6 +1041,9 @@ fn driver_output_requires_every_table_row_and_eof() {
     reject(&data.replacen("true [1, 3, 2, 5]", "false [1, 3, 2, 5]", 1));
     reject(&data.replacen("[1, 3, 2, 5]", "[2, 5, 1, 2]", 1));
     reject(&data.replacen("[2, 5, 1, 2]", "[2, 5, 1, 3]", 1));
+    reject(&data.replacen("false [0, 0]", "false [1, 0]", 1));
+    reject(&data.replacen("true [0, 0]", "false [0, 0]", 1));
+    reject(&data.replacen("[18446744073709551615, 1]", "[18446744073709551615, 2]", 1));
     reject(&data.replacen("true [3]", "true [1]", 1));
     reject(&data.replacen("false [0]", "false [1]", 1));
     reject(data.strip_suffix("true [0]\n").unwrap());

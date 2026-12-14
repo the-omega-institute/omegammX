@@ -130,6 +130,36 @@ pub fn check_generated_interval(x: [u64; 5]) -> (ok: bool)
     valid_interval(x, active, y)
 }
 
+/// Interpret each little-endian pair as a single unsigned integer.
+pub fn valid_gap(x: [u64; 4], active: bool, y: [u64; 2]) -> (ok: bool)
+    ensures ok == {
+        let reading = x[0] + x[1] * 18446744073709551616int;
+        let baseline = x[2] + x[3] * 18446744073709551616int;
+        let gap = y[0] + y[1] * 18446744073709551616int;
+        active == (reading >= baseline) &&
+            gap == if reading >= baseline { reading - baseline } else { 0 }
+    },
+{
+    let radix = 18446744073709551616u128;
+    let reading = x[0] as u128 + radix * x[1] as u128;
+    let baseline = x[2] as u128 + radix * x[3] as u128;
+    let gap = y[0] as u128 + radix * y[1] as u128;
+    if reading < baseline {
+        !active && gap == 0
+    } else {
+        active && gap == reading - baseline
+    }
+}
+
+#[cfg(verus_keep_ghost)]
+#[cfg(omega_generated)]
+pub fn check_generated_gap(x: [u64; 4]) -> (ok: bool)
+    ensures ok,
+{
+    let (active, y) = generated::omega_clipped_gap(x);
+    valid_gap(x, active, y)
+}
+
 pub fn preserved(previous: &str, current: Option<&str>) -> (yes: bool)
     ensures yes == (current.is_some() && current.unwrap()@ == previous@),
 {

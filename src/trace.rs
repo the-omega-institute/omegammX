@@ -39,15 +39,15 @@ pub(super) struct Circuit {
 }
 
 impl Circuit {
-    // verus-boundary 8f7d263d32b4694e13a46c624fb92ef589a350b28bd0b3309a04c7bd76d3e152 Decode the OC01 header and ordered NAND inputs shared by both replay modes
-    pub(super) fn decode(bytes: &[u8]) -> Result<Self> {
+    // verus-boundary 62a64c47d76fb026f43e729b3831718976188cc7af133c5b8bdce61c11628fb7 Decode the OC01 header and ordered NAND inputs shared by both replay modes
+    pub(super) fn decode(bytes: &[u8], input_bits: usize) -> Result<Self> {
         let word = |p: &[u8]| usize::from(u16::from_le_bytes([p[0], p[1]]));
         if bytes.len() < 12
             || &bytes[..4] != b"OC01"
-            || word(&bytes[4..]) != 576
+            || word(&bytes[4..]) != input_bits
             || bytes.len() != 12 + 4 * word(&bytes[6..])
         {
-            return Err("wrong trace circuit dimensions".into());
+            return Err("wrong circuit dimensions".into());
         }
         Ok(Self {
             gates: bytes[12..]
@@ -57,6 +57,45 @@ impl Circuit {
             filter: word(&bytes[8..]),
             bad: word(&bytes[10..]),
         })
+    }
+
+    // verus-boundary c30da80e79ea5e8cf3060f100f5593efd1e72371e68ab1f13ba6865d898aef6d Encode one little-endian input and decode the guarded result of append_gates
+    pub(super) fn evaluate<const N: usize>(
+        &self,
+        bytes: &[u8],
+        active: u16,
+        result: &[Vec<u16>],
+        fallback: &[Vec<u16>],
+    ) -> Result<(bool, [u64; N])> {
+        let mut w = vec![0, 0, u64::MAX];
+        for byte in bytes {
+            w.extend((0..8).map(|i| if byte & (1 << i) != 0 { u64::MAX } else { 0 }));
+        }
+        if !decision::append_gates(&mut w, &self.gates)
+            || w.get(self.filter) != Some(&u64::MAX)
+            || w.get(self.bad) != Some(&0)
+        {
+            return Err("invalid circuit evaluation".into());
+        }
+        let bit = |n: u16| {
+            w.get(usize::from(n))
+                .copied()
+                .filter(|_| n != 0)
+                .map(|column| column == u64::MAX)
+                .ok_or("invalid output wire")
+        };
+        let hit = bit(active)?;
+        let lanes = if hit { result } else { fallback };
+        if lanes.len() != N || lanes.iter().any(|lane| lane.len() != 64) {
+            return Err("invalid output dimensions".into());
+        }
+        let mut words = [0; N];
+        for (word, lane) in words.iter_mut().zip(lanes) {
+            for (i, &index) in lane.iter().enumerate() {
+                *word |= u64::from(bit(index)?) << i;
+            }
+        }
+        Ok((hit, words))
     }
 }
 
@@ -271,7 +310,7 @@ impl Trace {
 
     /// Drive the reviewed circuit from its own previous output. Reported
     /// witnesses are observations to check, never the source of the state.
-    // verus-boundary a2851b5cdc3b183836c58e763c30279d8aa2e6e326bf68fc6ff8a5cafddb1b33 Decode and authenticate OC01, JSON fields and wire indices for append_gates and ordered_run
+    // verus-boundary 7ffc1d3e9b75348a64b1eb2f906be5d0a59af01f3df1ca356ffc00bbdef1e524 Decode and authenticate OC01, JSON fields and wire indices for append_gates and ordered_run
     pub fn recompute(
         &self,
         circuit: &[u8],
@@ -283,7 +322,7 @@ impl Trace {
         if !decision::preserved(pins[0], Some(&digest)) {
             return Err("unreviewed trace circuit".into());
         }
-        let network = Circuit::decode(circuit)?;
+        let network = Circuit::decode(circuit, 576)?;
         let report: Attempts = serde_json::from_slice(report)?;
         if !decision::inventory(report.replayed, self.inputs().len()) {
             return Err("missing or extra circuit attempts".into());
@@ -322,34 +361,10 @@ impl Trace {
             {
                 return Err(format!("incorrect input at {name}").into());
             }
-            let mut w = vec![0, 0, u64::MAX];
-            for byte in bytes {
-                w.extend((0..8).map(|i| if byte & (1 << i) != 0 { u64::MAX } else { 0 }));
-            }
-            if !decision::append_gates(&mut w, &network.gates)
-                || w.get(network.filter) != Some(&u64::MAX)
-                || w.get(network.bad) != Some(&0)
-            {
-                return Err(format!("invalid trace circuit evaluation at {name}").into());
-            }
-            let bit = |n: u16| {
-                w.get(usize::from(n))
-                    .copied()
-                    .filter(|_| n != 0)
-                    .map(|column| column == u64::MAX)
-                    .ok_or("invalid trace output wire")
-            };
-            let hit = bit(map.active)?;
-            let lanes = if hit { &map.result } else { &map.fallback };
-            for (v, lane) in state.iter_mut().zip(lanes) {
-                if lane.len() != 64 {
-                    return Err("invalid trace lane width".into());
-                }
-                *v = 0;
-                for (i, &index) in lane.iter().enumerate() {
-                    *v |= u64::from(bit(index)?) << i;
-                }
-            }
+            let (hit, next_state) = network
+                .evaluate(&bytes, map.active, &map.result, &map.fallback)
+                .map_err(|e| format!("trace circuit at {name}: {e}"))?;
+            state = next_state;
             if !decision::check_attempt(self.initial, name, (rule, hit, state)) {
                 return Err(format!("circuit attempt {name} differs from replay").into());
             }
