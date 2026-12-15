@@ -75,7 +75,7 @@ covers three repositories. This repository (`omegammX`) supplies the science pac
 [omegalang](https://github.com/the-omega-institute/omegalang) compiles them and
 [omegamm0](https://github.com/the-omega-institute/omegamm0) independently verifies
 their certificates. The [tool settings](.chrono-harness/template-answers.yml)
-pin Copier 0.2.0 and Runner 0.1.50 for local and CI checks. The compiler and
+pin Copier 0.2.0 and Runner 0.1.51 for local and CI checks. The compiler and
 kernel revisions in [Omega.toml](Omega.toml) stay unchanged.
 
 ## Reproduce a result

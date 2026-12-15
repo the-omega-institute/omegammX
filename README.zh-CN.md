@@ -31,7 +31,7 @@ assert_eq!(omega_interval_step([1, 3, 1, 2, 1]), (true, [2, 5, 1, 2]));
 
 ## Chrono Harness
 
-本次 [Chrono Harness 升级](https://github.com/the-omega-institute/omegamm0/issues/23) 仅涉及三个仓库。本仓 `omegammX` 提供科学包，[omegalang](https://github.com/the-omega-institute/omegalang) 编译这些包，[omegamm0](https://github.com/the-omega-institute/omegamm0) 独立核验证书。[工具配置](.chrono-harness/template-answers.yml) 为本地和 CI 检查固定了 Copier 0.2.0 和 Runner 0.1.50。[Omega.toml](Omega.toml) 中的编译器和内核版本保持不变。
+本次 [Chrono Harness 升级](https://github.com/the-omega-institute/omegamm0/issues/23) 仅涉及三个仓库。本仓 `omegammX` 提供科学包，[omegalang](https://github.com/the-omega-institute/omegalang) 编译这些包，[omegamm0](https://github.com/the-omega-institute/omegamm0) 独立核验证书。[工具配置](.chrono-harness/template-answers.yml) 为本地和 CI 检查固定了 Copier 0.2.0 和 Runner 0.1.51。[Omega.toml](Omega.toml) 中的编译器和内核版本保持不变。
 
 ## 本地复核
 
