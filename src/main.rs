@@ -184,7 +184,7 @@ fn compiler(work: &Path, lock: &Lock) -> Result<Compiler> {
     Ok(compiler)
 }
 
-// verus-boundary 40d97f68e9f8c45c4712fdbf0875e4c11cfc2c5ddf6b99a6617c154108abd1dc Run the compiler, verified axis and fraction traversals, mediant probes and Cargo and publish artifacts
+// verus-boundary 357d9db47b3cc9724a9f30aee859b84e92757e396661cedb4066ec9795072a19 Run the compiler, verified axis, window and fraction traversals, mediant probes and Cargo and publish artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Result<()> {
     let packages = lock
         .packages
@@ -224,6 +224,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Resul
         .arg(&checks))?;
     run(&mut Command::new(checks))?;
     println!("Verified both axis formulas and round trips on all 16777216 native points");
+    println!("Verified the native window span on every ordered 8-bit triple");
     println!("Verified both rescale outputs on all 16256 native fractions");
     let driver = fs::read_to_string(out.join("driver.rs"))?;
     fs::write(

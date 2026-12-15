@@ -376,6 +376,24 @@ input. The independent job checks all three flag and cost pairs in
 `axis_cost.bin` against both directions of each axis. The six MM0
 conversions for this function cover the specific input 2 and result 1.
 
+[window](packages/mm4_observer/window.omega) takes three unsigned 8-bit
+times in the order `[first, tick, last]`. The two comparisons
+`first <= tick` and `tick <= last` imply that `last - first` cannot
+underflow. The middle time may equal either endpoint. A time above 255
+or an out-of-order triple fails the driver assertion and the circuit filter.
+
+[Verus](src/decision.rs) checks the generated subtraction by proving
+that adding the returned span to the start gives the end. The build
+runs this check on all 2,829,056 ordered triples while traversing the
+8-bit cube.
+
+```rust
+use omega_science::omega_window;
+assert_eq!(omega_window([3, 5, 8]), (true, [5]));
+assert_eq!(omega_window([7, 7, 7]), (true, [0]));
+assert_eq!(omega_window([0, 255, 255]), (true, [255]));
+```
+
 [cap_reading](packages/mm4_observer/cap_reading.omega) returns the smaller
 of an unsigned 128-bit reading and an explicit ceiling. Each number uses
 two 64-bit words, low word first. For the input `[0, 1, 1, 0]` the

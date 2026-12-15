@@ -1,6 +1,6 @@
 # The L0 kernel is pinned to the v1.0.0 release.
 omegamm0 = "72fd0dc6e00b1372a3241f5c99b406d055e9fdd4"
-omegalang = "0275b5485b8afd5466659c054bb5555bd63b097d"
+omegalang = "a9414ba95a2f255f9800222d0fed471c9bc73ced"
 genesis_sha256 = "b557b10b3fea4c2093cdf047bfd69127f3ec264f77ca9c9c9192e29fb3b9e825"
 mm0_rs = "741fc4ba9b64d1237a641372341aeff2987c45b3"
 mm0_c = "0d414c0bfdaaeb7fea571895127abc1fa5a3d956"
@@ -22,6 +22,7 @@ packages = [
     "packages/mm4_observer/clipped_gap.omega",
     "packages/mm3_octarcon/uncycle_axes.omega",
     "packages/mm1_arith/rescale.omega",
+    "packages/mm4_observer/window.omega",
 ]
 functions = [
     "add", "transfer", "rat_step", "arc3", "clock_gap", "axis_cost", "mediant",
@@ -29,6 +30,7 @@ functions = [
     "exponent_total", "cap_reading", "spend", "interval_step", "clipped_gap",
     "uncycle_axes",
     "rescale",
+    "window",
 ]
 guarded = ["transfer", "rat_step", "spend", "clipped_gap"]
 

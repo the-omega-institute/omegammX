@@ -169,6 +169,17 @@ assert_eq!(omega_reflect_b16([3, 256]), (true, [253]));
 
 [axis_cost](packages/mm4_observer/clock.omega) 用无符号条件选择计算轴成本。构建时执行生成的 Rust 库，输入依次为 1、2、3。隔离作业读取 `axis_cost.bin` 的三组执行标记和成本，分别与各轴正负两个方向的读数比较。该函数的六条 MM0 转换只覆盖输入 2、输出 1 的实例。
 
+[window](packages/mm4_observer/window.omega) 按 `[first,tick,last]` 接收三个 8 位无符号时刻。仅凭 `first <= tick` 和 `tick <= last` 就能推出 `last - first` 不会下溢。中间时刻可以等于任一端点。时刻超过 255 或次序错误会触发驱动断言，也会被电路过滤。
+
+[Verus](src/decision.rs) 独立核对生成函数的减法，证明起点加上返回的跨度恰好等于终点。构建遍历三个 8 位坐标时，会对全部 2,829,056 个有序三元组执行这项检查。
+
+```rust
+use omega_science::omega_window;
+assert_eq!(omega_window([3, 5, 8]), (true, [5]));
+assert_eq!(omega_window([7, 7, 7]), (true, [0]));
+assert_eq!(omega_window([0, 255, 255]), (true, [255]));
+```
+
 [clipped_gap](packages/mm4_observer/clipped_gap.omega) 接受任意两个 128 位无符号数，包括零。输入依次为读数低字、读数高字、基准低字、基准高字。读数不小于基准时返回 true 和精确差值，否则返回 false 和常量零。输出也按低字在前排列。
 
 ```rust

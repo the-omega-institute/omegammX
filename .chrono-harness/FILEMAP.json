@@ -916,6 +916,18 @@
       ]
     },
     {
+      "path": "packages/mm4_observer/window.omega",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
+    },
+    {
       "path": "packages/mm4_observer/clock.omega",
       "owner": "science-universe",
       "surface": "product",
