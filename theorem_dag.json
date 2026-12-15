@@ -626,5 +626,29 @@
   "translate_witness": {
     "signature": "theorem translate_witness: $ claim ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
     "uses": []
+  },
+  "uncycle_axes_sound": {
+    "signature": "theorem uncycle_axes_sound: $ claim ( b0 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "uncycle_axes_trace1": {
+    "signature": "theorem uncycle_axes_trace1: $ claim ( b1 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "uncycle_axes_trace2": {
+    "signature": "theorem uncycle_axes_trace2: $ claim ( b0 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "uncycle_axes_trace3": {
+    "signature": "theorem uncycle_axes_trace3: $ claim ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "uncycle_axes_trace4": {
+    "signature": "theorem uncycle_axes_trace4: $ claim ( b1 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "uncycle_axes_witness": {
+    "signature": "theorem uncycle_axes_witness: $ claim ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
   }
 }

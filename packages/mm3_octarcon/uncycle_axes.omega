@@ -1,0 +1,9 @@
+module mm3::inverse;
+
+fn uncycle_axes(p: Reg[3,8]) -> Reg[3,8]
+    witness(p=[1,2,3])
+    requires forall i in 0..3 => p[i] <= 255
+    ensures result[0] == p[2] && result[1] == p[0] && result[2] == p[1]
+{
+    return mm3::octarcon::cycle_axes(mm3::octarcon::cycle_axes(p));
+}

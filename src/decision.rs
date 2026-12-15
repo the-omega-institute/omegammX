@@ -35,16 +35,16 @@ pub fn segment_file(start: usize, total: usize) -> (ok: bool)
 }
 
 pub fn covered(total: u64, cases: u64, nodes: u64, obligations: u64,
-    guarded: bool, active: u64, fallback: u64, cycle: bool) -> (yes: bool)
-    ensures yes == (total == 5000 && cases == total && if cycle {
-        !guarded && nodes == 0 && obligations == 0 && active == cases && fallback == 0
+    guarded: bool, active: u64, fallback: u64, routed: Option<u64>) -> (yes: bool)
+    ensures yes == (total == 5000 && cases == total && if routed.is_some() {
+        !guarded && nodes == 0 && obligations == routed.unwrap() && active == cases && fallback == 0
     } else {
         nodes > 0 && obligations >= nodes &&
         (!guarded || (active > 0 && fallback > 0 && active + fallback == cases))
     }),
 {
-    total == 5000 && cases == total && if cycle {
-        !guarded && nodes == 0 && obligations == 0 && active == cases && fallback == 0
+    total == 5000 && cases == total && if let Some(required) = routed {
+        !guarded && nodes == 0 && obligations == required && active == cases && fallback == 0
     } else {
         nodes > 0 && obligations >= nodes &&
         (!guarded || (active > 0 && fallback > 0 && active < cases && fallback == cases - active))
@@ -68,6 +68,58 @@ pub fn lane(wires: &[u16], first: u16) -> (ok: bool)
         i += 1;
     }
     true
+}
+
+/// A pair of inverse maps can still rotate in the wrong direction.
+pub fn valid_axes(p: [u64; 3], forward: (bool, [u64; 3]), inverse: (bool, [u64; 3])) -> (ok: bool)
+    ensures ok == (p[0] <= 255 && p[1] <= 255 && p[2] <= 255 &&
+        forward.0 && forward.1[0] == p[1] && forward.1[1] == p[2] && forward.1[2] == p[0] &&
+        inverse.0 && inverse.1[0] == p[2] && inverse.1[1] == p[0] && inverse.1[2] == p[1]),
+{
+    let [x, y, z] = p;
+    let (hit, [a, b, c]) = forward;
+    let (back, [d, e, f]) = inverse;
+    x <= 255 && y <= 255 && z <= 255 && hit && back &&
+        a == y && b == z && c == x && d == z && e == x && f == y
+}
+
+#[cfg(verus_keep_ghost)]
+#[cfg(omega_generated)]
+pub fn check_generated_axes(p: [u64; 3]) -> (ok: bool)
+    requires p[0] <= 255, p[1] <= 255, p[2] <= 255,
+    ensures ok,
+{
+    let forward = generated::omega_cycle_axes(p);
+    let inverse = generated::omega_uncycle_axes(p);
+    let (hit, a) = generated::omega_uncycle_axes(forward.1);
+    let (back, b) = generated::omega_cycle_axes(inverse.1);
+    valid_axes(p, forward, inverse) && hit && back &&
+        a[0] == p[0] && a[1] == p[1] && a[2] == p[2] &&
+        b[0] == p[0] && b[1] == p[1] && b[2] == p[2]
+}
+
+/// Every 24-bit value encodes one distinct point of the 8-bit cube.
+#[cfg(verus_keep_ghost)]
+#[cfg(omega_generated)]
+fn check_cube() -> (count: u64)
+    ensures count == 16777216,
+{
+    let mut i = 0u64;
+    while i < 16777216
+        invariant i <= 16777216,
+        decreases 16777216 - i,
+    {
+        let p = [i % 256, (i / 256) % 256, i / 65536];
+        assert!(check_generated_axes(p));
+        i += 1;
+    }
+    i
+}
+
+#[cfg(verus_keep_ghost)]
+#[cfg(omega_generated)]
+fn main() {
+    assert!(check_cube() == 16777216);
 }
 
 /// Each order must compute the raw sum, even if both results agree.
