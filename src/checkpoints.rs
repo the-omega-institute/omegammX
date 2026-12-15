@@ -1,5 +1,5 @@
 //! Fixed long run. Only the builder executes generated Rust.
-use super::{Lock, Result, build_checker, check_report, compiler, decision, run, trace};
+use super::{Compiler, Result, build_checker, check_report, decision, run, trace};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{
@@ -194,23 +194,19 @@ impl Packed {
     }
 }
 
-// verus-boundary 7aebd6ff876c5b473dc1fcb21e8e2a5a765c7f4f0bf0cb1935aa522960123363 Generate and verify the one-step library then compile and run the ordered driver once
-pub(super) fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
-    let (lang, path) = compiler(work, lock)?;
+// verus-boundary 28b92be1d5ba0a21ddc80fc32c14d45bdef462910489dded2ced870f528456ca Generate and verify the one-step library then compile and run the ordered driver once
+pub(super) fn build(work: &Path, compiler: &Compiler, genesis: &Path) -> Result<()> {
     let source = trace::Trace::source(INITIAL, HITS)?;
     fs::write(work.join("transfer3.omega"), &source)?;
-    run(Command::new(lang)
-        .current_dir(work)
-        .env("PATH", path)
-        .args([
-            "build",
-            "transfer3.omega",
-            "--finite",
-            "--emit-module",
-            "--diff-test=5000",
-            &format!("--genesis={}", genesis.display()),
-            "--out-dir=step",
-        ]))?;
+    run(compiler.command(work)?.args([
+        "build",
+        "transfer3.omega",
+        "--finite",
+        "--emit-module",
+        "--diff-test=5000",
+        &format!("--genesis={}", genesis.display()),
+        "--out-dir=step",
+    ]))?;
     let step = work.join("step");
     let finite = step.join("finite");
     let report = fs::read(step.join("report.json"))?;

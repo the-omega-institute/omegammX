@@ -8,6 +8,82 @@ use court::{Dag, archive, check_history, check_report};
 use serde_json::json;
 
 #[test]
+fn bootstrap_uses_only_the_fresh_delivery_for_every_command() {
+    use std::{ffi::OsStr, fs, os::unix::fs::PermissionsExt};
+    let temp = tempfile::tempdir().unwrap();
+    let work = temp.path();
+    let source = work.join("compiler checkout");
+    fs::create_dir(&source).unwrap();
+    let dest = work.join("omegalang");
+    let compiler = court::bootstrap(work, &source, "proof-tools".into(), |cmd| {
+        assert_eq!(cmd.get_current_dir(), Some(source.as_path()));
+        assert_eq!(cmd.get_program(), "sh");
+        assert!(cmd.get_args().eq([
+            OsStr::new("verify.sh"),
+            OsStr::new("--bootstrap"),
+            dest.as_os_str(),
+        ]));
+        assert!(dest.is_absolute() && !dest.exists());
+        fs::write(&dest, b"compiler C")?;
+        fs::set_permissions(&dest, fs::Permissions::from_mode(0o700))?;
+        Ok(())
+    })
+    .unwrap();
+    for _ in 0..4 {
+        let cmd = compiler.command(work).unwrap();
+        assert_eq!(cmd.get_program(), dest);
+        assert_eq!(cmd.get_current_dir(), Some(work));
+        assert!(
+            cmd.get_envs()
+                .any(|(k, v)| k == "PATH" && v == Some(OsStr::new("proof-tools")))
+        );
+    }
+    fs::write(&dest, b"compiler A").unwrap();
+    assert!(compiler.command(work).is_err());
+    assert!(
+        court::bootstrap(work, &source, "ignored".into(), |_| panic!("existing file")).is_err()
+    );
+}
+
+#[test]
+fn bootstrap_rejects_failure_missing_or_invalid_delivery() {
+    use std::{
+        fs,
+        os::unix::fs::{PermissionsExt, symlink},
+    };
+    for case in ["status", "missing", "empty", "nonexec", "link", "directory"] {
+        let temp = tempfile::tempdir().unwrap();
+        let work = temp.path();
+        let dest = work.join("omegalang");
+        let result = court::bootstrap(work, work, "ignored".into(), |_| {
+            match case {
+                "missing" => return Ok(()),
+                "directory" => return Ok(fs::create_dir(&dest)?),
+                "link" => {
+                    let target = work.join("seed");
+                    fs::write(&target, b"A")?;
+                    fs::set_permissions(&target, fs::Permissions::from_mode(0o700))?;
+                    return Ok(symlink(target, &dest)?);
+                }
+                _ => {}
+            }
+            fs::write(&dest, if case == "empty" { "" } else { "C" })?;
+            if case != "nonexec" {
+                fs::set_permissions(&dest, fs::Permissions::from_mode(0o700))?;
+            }
+            if case == "status" {
+                return Err("bootstrap exited 7".into());
+            }
+            Ok(())
+        });
+        let error = result.err().expect(case);
+        if case == "status" {
+            assert_eq!(error.to_string(), "bootstrap exited 7");
+        }
+    }
+}
+
+#[test]
 fn checkpoints_require_every_native_reply_interval_and_halt() {
     use court::checkpoints::replay;
     let mut bytes = Vec::new();

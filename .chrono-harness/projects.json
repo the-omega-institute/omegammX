@@ -78,6 +78,11 @@
           "tool": "cargo",
           "argv": ["run", "--locked", "--release", "--", "checkpoints"]
         },
+        "build-all": {
+          "operation": "build.all",
+          "tool": "cargo",
+          "argv": ["run", "--locked", "--release", "--", "build-all"]
+        },
         "verify-checkpoints": {
           "operation": "verify.checkpoints",
           "tool": "cargo",
