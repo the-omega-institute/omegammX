@@ -86,7 +86,12 @@ For every public function, the build adds `finite/<name>.ocirc`, `.witness` and 
 
 [finite.toml](finite.toml) binds each package file and circuit by SHA-256 and fixes the witness words in declaration order, flattened across register lanes. Each word occupies eight little-endian bytes. The isolated job compares these pins with the base commit, rejects changed or deleted records and sends all certificate triples to `omegamm0-cli finite` without installing omegalang or a solver. For the initial migration only, CI checks the digest of the entire pin file against the reviewed value. Add a new function in a new source file to preserve the existing byte commitments. Pin its circuit after reviewing its filter, violation output and witness against that source. A different LRAT derivation is allowed for the same circuit.
 
-Start at the repository root on Linux with Git, a Rust 2024 toolchain, GCC, and network access to GitHub and Cargo. [Omega.toml](Omega.toml) pins candidate revisions. The maintainer of [omegamm0](https://github.com/the-omega-institute/omegamm0) controls the genesis freeze. Compare the digest against an independently approved copy before relying on the result.
+Start at the repository root on Linux with Git, a Rust 2024 toolchain, GCC,
+curl, tar, sha256sum, unzip and network access to GitHub and Cargo. The
+compiler bootstrap can fetch Bitwuzla on supported hosts when it is absent
+from PATH. [Omega.toml](Omega.toml) pins the compiler and the v1.0.0 kernel.
+Compare the genesis digest against an independently approved copy before
+relying on the result.
 
 The build uses the registered Verus toolchain. On a fresh checkout use the same bootstrap as the build job.
 
@@ -96,6 +101,21 @@ cargo run --locked --release -- build
 cargo run --locked --release -- verify finite.toml
 cargo run --locked --release -- history theorem_dag.json
 ```
+
+For the four packages and both traces together, use
+`cargo run --locked --release -- build-all` in place of the build command.
+The [workflow](.github/workflows/supreme_court.yml) uses this single process
+within the 30-minute build budget. The standalone `build` includes the
+short trace. Use `checkpoints` for the billion-step run alone.
+
+Each build runs `sh verify.sh --bootstrap ABSOLUTE_DEST` once at the root
+of a fresh checkout of the pinned compiler. The script compares rebuilt
+compilers B and C and delivers C to a new path in a private temporary
+directory. Check the logged SHA-256 of C against the digest before each
+use. In the combined build these uses are the workspace, the swapped
+mediant probe, the short trace and the long trace. A failed bootstrap,
+missing executable or changed digest stops the build. The executable
+expires with the process. The separate verifier never runs it.
 
 Local reproduction uses the checked-out pins. To check a proposed change, pass the previous accepted copy of `finite.toml` to `verify` instead. The [workflow](.github/workflows/supreme_court.yml) separates production and verification.
 

@@ -18,10 +18,8 @@ jobs:
           persist-credentials: false
       - name: Install the registered Verus toolchain for generated Rust
         run: sh .chrono-harness/ci/bootstrap.sh
-      - name: Verify the generated library and compare 5000 cases per function
-        run: cargo run --locked --release -- build
-      - name: Execute one billion ordered FRACTRAN transitions
-        run: cargo run --locked --release -- checkpoints
+      - name: Bootstrap once and build all packages and both traces
+        run: cargo run --locked --release -- build-all
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: billion-step-checkpoints

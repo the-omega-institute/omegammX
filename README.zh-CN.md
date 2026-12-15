@@ -41,7 +41,7 @@ assert_eq!(omega_interval_step([1, 3, 1, 2, 1]), (true, [2, 5, 1, 2]));
 
 [finite.toml](finite.toml) 按函数固定整个包文件和电路的 SHA-256 摘要，并按声明顺序展开寄存器中的输入。每个输入字占八个小端字节。隔离作业从基线提交取历史清单，禁止修改或删除已有记录。首次迁移时核对清单整体摘要。此后新增函数要用独立源文件，核对前提、违规输出和见证后再追加记录。同一电路允许换用另一份有效的 LRAT 推导。独立作业通过 `omegamm0-cli finite` 验证全部有限电路证书，无需安装 omegalang 或求解器。
 
-Linux 环境需安装 Git、支持 Rust 2024 的工具链及 GCC，并能访问 GitHub 和 Cargo。进入仓库根目录执行以下命令。
+Linux 环境需安装 Git、支持 Rust 2024 的工具链、GCC、curl、tar、sha256sum、unzip，并能访问 GitHub 和 Cargo。若 PATH 缺少 Bitwuzla，编译器自举脚本可在支持的平台上自行下载。进入仓库根目录执行以下命令。
 
 ```sh
 sh .chrono-harness/ci/bootstrap.sh
@@ -50,7 +50,11 @@ cargo run --locked --release -- verify finite.toml
 cargo run --locked --release -- history theorem_dag.json
 ```
 
-本地复现使用当前检出的清单。验收新改动时，将已验收的旧清单路径传给 `verify`。[Omega.toml](Omega.toml) 锁定开发候选版本，正式冻结由内核维护者决定。采用结果前需独立核对认可的创世文件摘要。
+若要一起生成四包和长短轨迹，将上述构建命令换成 `cargo run --locked --release -- build-all`。CI 在原有的 30 分钟构建预算内使用这一进程。单独运行 `build` 生成四包和短轨迹，单独运行 `checkpoints` 生成十亿步轨迹。
+
+每次构建都在新检出的固定编译器版本根目录执行一次 `sh verify.sh --bootstrap ABSOLUTE_DEST`。脚本比较两轮重建的编译器 B 与 C，一致后才把 C 交付到私有临时目录下的新路径。可将日志中 C 的 SHA-256 与每次执行前核对的摘要逐一比较。联合构建依次用它编译四包、交换中介数输入的探针、短轨迹和长轨迹。自举失败、缺少可执行文件或摘要变化都会中止构建。进程结束后释放临时文件，独立复验不运行编译器。
+
+本地复现使用当前检出的清单。验收新改动时，将已验收的旧清单路径传给 `verify`。[Omega.toml](Omega.toml) 锁定编译器和 v1.0.0 内核。采用结果前需独立核对认可的创世文件摘要。
 
 [验收工作流](.github/workflows/supreme_court.yml) 依清单顺序合并源码，执行每个函数 5000 组差分，并编译导出的 `target_universe/cargo_ws/`。干净作业接收规格、证书、各函数的电路文件、轨迹记录、`axis_cost.bin` 和 `rat_step.bin`，从固定源码构建内核与官方 C 校验器，分别验证全库和每一段轨迹。
 

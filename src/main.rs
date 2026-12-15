@@ -97,13 +97,80 @@ fn checkout(work: &Path, repo: &str, revision: &str) -> Result<PathBuf> {
     Ok(repo_dir)
 }
 
-// verus-boundary 86ee83a0cd7f5ae6bd73ec90dafc9f4f2dcb5e652d98e7ad886c8a30a77312d8 Build the pinned compiler and supply its pinned MM0 proof compiler on PATH
-fn compiler(work: &Path, lock: &Lock) -> Result<(PathBuf, std::ffi::OsString)> {
+pub(crate) struct Compiler {
+    binary: PathBuf,
+    digest: String,
+    path: std::ffi::OsString,
+}
+
+// verus-boundary f3a41d983b491750a3769e37fe5be471ce1c986391ff8a7d75127c4436c5684a Inspect and hash the regular executable in the private build directory
+fn compiler_digest(binary: &Path) -> Result<String> {
+    use std::os::unix::fs::PermissionsExt;
+    let meta = fs::symlink_metadata(binary)?;
+    if !meta.is_file() || meta.len() == 0 || meta.permissions().mode() & 0o111 == 0 {
+        return Err("bootstrap did not deliver a nonempty executable file".into());
+    }
+    let mut hash = Sha256::new();
+    std::io::copy(&mut fs::File::open(binary)?, &mut hash)?;
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+// verus-boundary da333e81576ba2fe1c17abe2680f0c7ce15dfd5406320a5840761fd8ac3d35a2 Run the pinned bootstrap and bind its fresh output only after successful comparison
+pub(crate) fn bootstrap(
+    work: &Path,
+    source: &Path,
+    path: std::ffi::OsString,
+    execute: impl FnOnce(&mut Command) -> Result<()>,
+) -> Result<Compiler> {
+    let binary = work.join("omegalang");
+    if !binary.is_absolute()
+        || !matches!(fs::symlink_metadata(&binary), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+    {
+        return Err("bootstrap requires a fresh absolute destination".into());
+    }
+    let start = std::time::Instant::now();
+    execute(
+        Command::new("sh")
+            .current_dir(source)
+            .args(["verify.sh", "--bootstrap"])
+            .arg(&binary),
+    )?;
+    let digest = compiler_digest(&binary)?;
+    eprintln!(
+        "Bootstrapped omegalang sha256={digest} in {:?}",
+        start.elapsed()
+    );
+    Ok(Compiler {
+        binary,
+        digest,
+        path,
+    })
+}
+
+impl Compiler {
+    // verus-boundary 86c7cd782e939d99b5cc9a771a7d5c0e365208fd463a6bc696fa2155c0cf2df9 Recheck the delivered bytes before each use and set the pinned MM0 search path
+    pub(crate) fn command(&self, work: &Path) -> Result<Command> {
+        let digest = compiler_digest(&self.binary)?;
+        if digest != self.digest {
+            return Err("bootstrapped compiler changed".into());
+        }
+        eprintln!("Using {} sha256={digest}", self.binary.display());
+        let mut cmd = Command::new(&self.binary);
+        cmd.current_dir(work).env("PATH", &self.path);
+        Ok(cmd)
+    }
+}
+
+// verus-boundary faae349baed01f27bdc7e91afb79f87642b2c85610cbf331e5a72c3110bfa907 Bootstrap the pinned compiler and supply its pinned MM0 proof compiler on PATH
+fn compiler(work: &Path, lock: &Lock) -> Result<Compiler> {
     let lang = checkout(work, "the-omega-institute/omegalang", &lock.omegalang)?;
     let mm = checkout(work, "the-omega-institute/mm0", &lock.mm0_rs)?.join("mm0-rs");
-    run(Command::new("cargo")
-        .current_dir(&lang)
-        .args(["build", "--locked", "--release"]))?;
+    let path = env::join_paths(
+        std::iter::once(mm.join("target/debug")).chain(env::split_paths(
+            &env::var_os("PATH").ok_or("missing PATH")?,
+        )),
+    )?;
+    let compiler = bootstrap(work, &lang, path, run)?;
     run(Command::new("cargo")
         .current_dir(&mm)
         .env("CARGO_PROFILE_DEV_OPT_LEVEL", "0")
@@ -114,35 +181,26 @@ fn compiler(work: &Path, lock: &Lock) -> Result<(PathBuf, std::ffi::OsString)> {
             "--bin",
             "mm0-rs",
         ]))?;
-    let path = env::join_paths(
-        std::iter::once(mm.join("target/debug")).chain(env::split_paths(
-            &env::var_os("PATH").ok_or("missing PATH")?,
-        )),
-    )?;
-    Ok((lang.join("target/release/omegalang"), path))
+    Ok(compiler)
 }
 
-// verus-boundary 0dd658d5be69b2f32d6166c1f558d6e847b998503a6d11a73c59ede09ce6c518 Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
-fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
-    let (lang, path) = compiler(work, lock)?;
+// verus-boundary fce6584272becb6d89b90525319e96782f734f850443fa531ffc5b032a6521dd Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
+fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Result<()> {
     let packages = lock
         .packages
         .iter()
         .map(fs::read_to_string)
         .collect::<std::io::Result<Vec<_>>>()?;
     fs::write(work.join("workspace.omega"), packages.join("\n"))?;
-    run(Command::new(&lang)
-        .current_dir(work)
-        .env("PATH", &path)
-        .args([
-            "build",
-            "--workspace",
-            "--emit-module",
-            "--finite",
-            "--diff-test=5000",
-            &format!("--genesis={}", genesis.display()),
-            "--out-dir=out",
-        ]))?;
+    run(compiler.command(work)?.args([
+        "build",
+        "--workspace",
+        "--emit-module",
+        "--finite",
+        "--diff-test=5000",
+        &format!("--genesis={}", genesis.display()),
+        "--out-dir=out",
+    ]))?;
     let out = work.join("out");
     let report = fs::read(out.join("report.json"))?;
     check_report(&report, &lock.functions, &lock.guarded)?;
@@ -189,17 +247,14 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
         work.join("symmetry.omega"),
         format!("{before}result[i] == b[i] + a[i]{after}"),
     )?;
-    run(Command::new(&lang)
-        .current_dir(work)
-        .env("PATH", &path)
-        .args([
-            "build",
-            "symmetry.omega",
-            "--finite",
-            "--diff-test=5000",
-            &format!("--genesis={}", genesis.display()),
-            "--out-dir=symmetry",
-        ]))?;
+    run(compiler.command(work)?.args([
+        "build",
+        "symmetry.omega",
+        "--finite",
+        "--diff-test=5000",
+        &format!("--genesis={}", genesis.display()),
+        "--out-dir=symmetry",
+    ]))?;
     let swap = work.join("symmetry");
     let alternate = fs::read(swap.join("report.json"))?;
     check_report(&alternate, &["mediant".into()], &[])?;
@@ -231,18 +286,15 @@ fn build(work: &Path, lock: &Lock, genesis: &Path) -> Result<()> {
     )?;
     std::io::Write::flush(&mut inputs)?;
     drop(inputs);
-    run(Command::new(&lang)
-        .current_dir(work)
-        .env("PATH", path)
-        .args([
-            "build",
-            "discovery.omega",
-            "--finite",
-            "--replay=attempts.json",
-            "--diff-test=5000",
-            &format!("--genesis={}", genesis.display()),
-            "--out-dir=discovery",
-        ]))?;
+    run(compiler.command(work)?.args([
+        "build",
+        "discovery.omega",
+        "--finite",
+        "--replay=attempts.json",
+        "--diff-test=5000",
+        &format!("--genesis={}", genesis.display()),
+        "--out-dir=discovery",
+    ]))?;
     let dir = work.join("discovery");
     let finite = dir.join("finite");
     for ext in ["ocirc", "witness", "lrat"] {
@@ -817,7 +869,7 @@ fn history(previous: &str, lock: &Lock) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary 448e7487219ab26450c7e5746910a64f99a394f80d3c3a770480a5299814f9ab Parse CLI options and the lock then dispatch build or verification
+// verus-boundary 803c37202650767ae28e0a7e79eeafa4983126b5ebcb907227c53e937e6e850b Parse CLI options and the lock then dispatch build or verification
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     let lock: Lock = toml::from_str(&fs::read_to_string("Omega.toml")?)?;
@@ -826,24 +878,33 @@ fn main() -> Result<()> {
     {
         return history(previous, &lock);
     }
-    if !matches!(args.as_slice(),[mode] if matches!(mode.as_str(), "build" | "checkpoints" | "verify-checkpoints"))
+    if !matches!(args.as_slice(),[mode] if matches!(mode.as_str(), "build" | "checkpoints" | "build-all" | "verify-checkpoints"))
         && !matches!(args.as_slice(),[mode,_] if mode=="verify")
     {
         return Err(
-            "usage: omega-science build | verify PRIOR.toml | history PREVIOUS.json | checkpoints | verify-checkpoints".into(),
+            "usage: omega-science build | build-all | verify PRIOR.toml | history PREVIOUS.json | checkpoints | verify-checkpoints".into(),
         );
     }
     let temp = tempfile::tempdir()?;
-    let work = temp.path();
+    let work = temp.path().canonicalize()?;
+    let work = work.as_path();
     let kernel = checkout(work, "the-omega-institute/omegamm0", &lock.omegamm0)?;
     let genesis = kernel.join("spec/genesis.mm0");
     if format!("{:x}", Sha256::digest(fs::read(&genesis)?)) != lock.genesis_sha256 {
         return Err("genesis digest mismatch".into());
     }
     match args[0].as_str() {
-        "build" => build(work, &lock, &genesis),
-        "checkpoints" => checkpoints::build(work, &lock, &genesis),
         "verify-checkpoints" => checkpoints::verify(&kernel),
-        _ => verify(work, &lock, &kernel, &genesis, &args[1]),
+        "verify" => verify(work, &lock, &kernel, &genesis, &args[1]),
+        mode => {
+            let compiler = compiler(work, &lock)?;
+            if mode != "checkpoints" {
+                build(work, &lock, &genesis, &compiler)?;
+            }
+            if mode != "build" {
+                checkpoints::build(work, &compiler, &genesis)?;
+            }
+            Ok(())
+        }
     }
 }
