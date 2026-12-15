@@ -184,7 +184,7 @@ fn compiler(work: &Path, lock: &Lock) -> Result<Compiler> {
     Ok(compiler)
 }
 
-// verus-boundary 7aa15e2b6d4a9461db4ca6b1bc058ea2bfb996250aaf7fd4f71a63ae9ae9d5cb Run the compiler, verified axis traversal, mediant probes and Cargo and publish artifacts
+// verus-boundary 40d97f68e9f8c45c4712fdbf0875e4c11cfc2c5ddf6b99a6617c154108abd1dc Run the compiler, verified axis and fraction traversals, mediant probes and Cargo and publish artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Result<()> {
     let packages = lock
         .packages
@@ -210,7 +210,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Resul
     fs::rename(out.join("module.rs"), &library)?;
     let proof = out.join("decision.rs");
     fs::copy("src/decision.rs", &proof)?;
-    let axes = out.join("axes");
+    let checks = out.join("native_checks");
     run(Command::new(".chrono-harness/bin/verus")
         .args([
             "--compile",
@@ -221,9 +221,10 @@ fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Resul
         ])
         .arg(&proof)
         .arg("-o")
-        .arg(&axes))?;
-    run(&mut Command::new(axes))?;
+        .arg(&checks))?;
+    run(&mut Command::new(checks))?;
     println!("Verified both axis formulas and round trips on all 16777216 native points");
+    println!("Verified both rescale outputs on all 16256 native fractions");
     let driver = fs::read_to_string(out.join("driver.rs"))?;
     fs::write(
         cargo.join("src/main.rs"),

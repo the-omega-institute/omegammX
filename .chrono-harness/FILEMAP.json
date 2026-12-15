@@ -748,6 +748,18 @@
       ]
     },
     {
+      "path": "packages/mm1_arith/rescale.omega",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
+    },
+    {
       "path": "packages/mm1_arith/interval_step.omega",
       "owner": "science-universe",
       "surface": "product",

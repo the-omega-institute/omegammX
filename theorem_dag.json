@@ -455,6 +455,62 @@
     "signature": "theorem reflect_b8_witness: $ claim ( b1 ( b1 ( b1 ( b0 n0 ) ) ) ) $ > $ claim ( s010 dead ( s111 dead ( s001 dead ( s101 n0 dead ) ) ) ) $;",
     "uses": []
   },
+  "rescale_sound": {
+    "signature": "theorem rescale_sound: $ claim ( b1 ( b0 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s110 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "rescale_trace1": {
+    "signature": "theorem rescale_trace1: $ claim ( b0 ( b1 n0 ) ) $ > $ claim ( s110 ( s100 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "rescale_trace10": {
+    "signature": "theorem rescale_trace10: $ claim ( b0 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "rescale_trace11": {
+    "signature": "theorem rescale_trace11: $ claim ( b0 ( b1 n0 ) ) $ > $ claim ( s110 ( s100 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "rescale_trace12": {
+    "signature": "theorem rescale_trace12: $ claim ( b1 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "rescale_trace2": {
+    "signature": "theorem rescale_trace2: $ claim ( b0 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "rescale_trace3": {
+    "signature": "theorem rescale_trace3: $ claim ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "rescale_trace4": {
+    "signature": "theorem rescale_trace4: $ claim ( b0 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "rescale_trace5": {
+    "signature": "theorem rescale_trace5: $ claim ( b0 ( b1 n0 ) ) $ > $ claim ( a110 dead ( b1 n0 ) ) $;",
+    "uses": []
+  },
+  "rescale_trace6": {
+    "signature": "theorem rescale_trace6: $ claim ( b0 ( b1 ( b1 n0 ) ) ) $ > $ claim ( a110 dead ( a111 dead ( b1 n0 ) ) ) $;",
+    "uses": []
+  },
+  "rescale_trace7": {
+    "signature": "theorem rescale_trace7: $ claim ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) $ > $ claim ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "rescale_trace8": {
+    "signature": "theorem rescale_trace8: $ claim ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "rescale_trace9": {
+    "signature": "theorem rescale_trace9: $ claim ( b0 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "rescale_witness": {
+    "signature": "theorem rescale_witness: $ claim ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) $ > $ claim ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
   "retreat_sound": {
     "signature": "theorem retreat_sound: $ claim n0 $ > $ claim n0 $;",
     "uses": []

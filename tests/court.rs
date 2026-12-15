@@ -286,6 +286,27 @@ fn clipped_gap_checks_both_circuit_branches_and_word_order() {
 }
 
 #[test]
+fn rescale_requires_exact_doubles_and_a_positive_denominator() {
+    use court::decision::valid_rescale;
+    for n in 0..=127 {
+        for d in 1..=127 {
+            let p = [n, d];
+            let out = [n + n, d + d];
+            assert!(valid_rescale(p, true, out));
+            assert!(!valid_rescale(p, false, out));
+            assert!(!valid_rescale(p, true, p));
+            assert!(!valid_rescale(p, true, [out[0] + 1, out[1]]));
+            assert!(!valid_rescale(p, true, [out[0], out[1] - 1]));
+        }
+    }
+    for p @ [n, d] in [[1, 0], [128, 1], [1, 128], [255, 255], [256, 1]] {
+        assert!(!valid_rescale(p, true, [n + n, d + d]));
+    }
+    assert!(!valid_rescale([u64::MAX, 1], true, [0, 2]));
+    assert!(!valid_rescale([1, u64::MAX], true, [2, 0]));
+}
+
+#[test]
 fn interval_keeps_raw_pairs_and_rejects_each_wrong_component() {
     use court::decision::valid_interval;
     for (x, out) in [
@@ -1357,4 +1378,56 @@ fn generated_axis_costs_match_both_directions() {
     }
     assert!(!valid_clock(&[1, 1, 1, 3, 1, 2]));
     assert!(!valid_clock(&[1, 3, 1, 1, 1, 2, 1, 2]));
+}
+
+#[test]
+fn substitution_outputs_require_a_retained_image() {
+    use court::decision::mapped_wire;
+    // Two constants, one input, then a retained gate, a deletion and XOR -> false.
+    let table = [4, 0, 1];
+    for (src, image) in [(1, 1), (2, 2), (3, 3), (4, 4), (6, 1)] {
+        assert!(mapped_wire(1, &table, src, image));
+        assert!(!mapped_wire(1, &table, src, image + 1));
+    }
+    for (src, image) in [(0, 0), (5, 0), (5, 1), (7, 1), (u16::MAX, 1)] {
+        assert!(!mapped_wire(1, &table, src, image));
+    }
+}
+
+#[test]
+fn mapped_outputs_keep_lane_order_and_exclude_site_records() {
+    use court::finite::check_images;
+    // Only exercise the public-wire reader. L0 checks actual NAND replacement proofs.
+    let before = b"OC01\x01\0\x01\0\x02\0\x01\0\x03\0\x03\0";
+    let mut plan = b"OS01\x01\0".to_vec();
+    plan.extend([2, 0, 3, 0, 4, 0, 5, 0, 6, 0]);
+    let mut row = json!({
+        "input_bits": 1, "active": 2, "result": [vec![1; 64], vec![3; 64]], "fallback": [vec![3; 64]],
+        "substitution": {
+            "format": "OS01", "lemma": "finite/xor-self", "sites": 1,
+            "before": {"active": 2, "result": [vec![4; 64], vec![3; 64]], "fallback": [vec![3; 64]]}
+        }
+    });
+    let check = |p: &[u8], row: &serde_json::Value| {
+        check_images(before, p, &serde_json::to_vec(row).unwrap())
+    };
+    check(&plan, &row).unwrap();
+    for n in 0..plan.len() {
+        assert!(check(&plan[..n], &row).is_err());
+    }
+    for (key, bad) in [
+        ("/active", json!(1)),
+        ("/result/0/63", json!(2)),
+        ("/fallback/0/1", json!(1)),
+        ("/fallback", json!([])),
+        ("/result/0", json!(vec![1; 63])),
+        ("/substitution/sites", json!(2)),
+        ("/substitution/before/active", json!(5)),
+    ] {
+        let mut changed = row.clone();
+        *changed.pointer_mut(key).unwrap() = bad;
+        assert!(check(&plan, &changed).is_err(), "{key}");
+    }
+    row["result"].as_array_mut().unwrap().reverse();
+    assert!(check(&plan, &row).is_err());
 }

@@ -14,6 +14,22 @@ verus! {
 
 pub const SEGMENT: usize = 256;
 
+/// L0 verifies the gate images. Check each public wire against that same table.
+pub fn mapped_wire(inputs: u16, table: &[u16], src: u16, dst: u16) -> (ok: bool)
+    ensures
+        ok == (src != 0 && dst != 0 && if src <= inputs + 2 {
+            src == dst
+        } else {
+            src - inputs - 3 < table.len() && table@[src - inputs - 3] == dst
+        }),
+{
+    let first = inputs as usize + 3;
+    if src == 0 || dst == 0 { return false; }
+    if (src as usize) < first { return src == dst; }
+    let i = src as usize - first;
+    i < table.len() && table[i] == dst
+}
+
 /// Absolute attempt numbers are never reset between certificates.
 pub fn segment_end(start: usize, total: usize) -> (end: Option<usize>)
     ensures
@@ -116,10 +132,43 @@ fn check_cube() -> (count: u64)
     i
 }
 
+/// Equality of the fractions alone would also admit the unchanged pair.
+pub fn valid_rescale(p: [u64; 2], active: bool, out: [u64; 2]) -> (ok: bool)
+    ensures
+        ok == (active && p[0] <= 127 && 1 <= p[1] <= 127 &&
+            out[0] == 2 * p[0] && out[1] == 2 * p[1]),
+        ok ==> out[0] <= 254 && 2 <= out[1] <= 254 && out[0] * p[1] == p[0] * out[1],
+{
+    let [n, d] = p;
+    if !active || n > 127 || d == 0 || d > 127 { return false; }
+    proof {
+        assert((2 * n) * d == n * (2 * d)) by(nonlinear_arith);
+    }
+    out[0] == 2 * n && out[1] == 2 * d
+}
+
+#[cfg(verus_keep_ghost)]
+#[cfg(omega_generated)]
+fn check_generated_rescale(p: [u64; 2]) -> (ok: bool)
+    requires p[0] <= 127, 1 <= p[1] <= 127,
+    ensures ok,
+{
+    let (active, out) = generated::omega_rescale(p);
+    valid_rescale(p, active, out)
+}
+
 #[cfg(verus_keep_ghost)]
 #[cfg(omega_generated)]
 fn main() {
     assert!(check_cube() == 16777216);
+    let mut i = 0u64;
+    while i < 128 * 127
+        invariant i <= 128 * 127,
+        decreases 128 * 127 - i,
+    {
+        assert!(check_generated_rescale([i / 127, i % 127 + 1]));
+        i += 1;
+    }
 }
 
 /// Each order must compute the raw sum, even if both results agree.
