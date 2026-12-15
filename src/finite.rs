@@ -17,6 +17,69 @@ pub struct Pin {
     source_sha256: String,
     inputs: Vec<u64>,
     circuit_sha256: String,
+    substitution: Option<Substitution>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Substitution {
+    before_sha256: String,
+    outputs_sha256: String,
+}
+
+const XOR_SELF: &str = "f2010765e971d00a551ecb2e5417fbd37fce2a55d24980df5002f7f0a5c2f5ae";
+
+#[derive(Deserialize)]
+struct Wires {
+    active: u16,
+    result: Vec<Vec<u16>>,
+    fallback: Vec<Vec<u16>>,
+}
+
+// verus-boundary d186e34d5a368be6e3ce06b4c5954b4055e87781c464623ae829d846a31a23d6 Decode the public output lists and the gate section of the L0-checked OS01 map
+pub fn check_images(before: &[u8], plan: &[u8], outputs: &[u8]) -> Result<()> {
+    let row: serde_json::Value = serde_json::from_slice(outputs)?;
+    let sub = &row["substitution"];
+    let bits = u16::try_from(row["input_bits"].as_u64().ok_or("missing input width")?)?;
+    let circuit = super::trace::Circuit::decode(before, usize::from(bits))?;
+    let end = 4 + circuit.gates.len() * 2;
+    // The pinned XOR rule binds five u16 words at every site.
+    if !plan.starts_with(b"OS01")
+        || plan.len() <= end
+        || (plan.len() - end) % 10 != 0
+        || sub["sites"] != (plan.len() - end) / 10
+        || sub["format"] != "OS01"
+        || sub["lemma"] != "finite/xor-self"
+    {
+        return Err("invalid substitution layout".into());
+    }
+    let table: Vec<_> = plan[4..end]
+        .chunks_exact(2)
+        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .collect();
+    let src: Wires = serde_json::from_value(sub["before"].clone())?;
+    let dst: Wires = serde_json::from_value(row)?;
+    let mapped = |a, b| decision::mapped_wire(bits, &table, a, b);
+    if !mapped(src.active, dst.active)
+        || src.result.len() != dst.result.len()
+        || src.fallback.len() != dst.fallback.len()
+    {
+        return Err("invalid mapped branch or output count".into());
+    }
+    for (left, right) in src
+        .result
+        .iter()
+        .chain(&src.fallback)
+        .zip(dst.result.iter().chain(&dst.fallback))
+    {
+        if left.len() != 64
+            || right.len() != 64
+            || !left.iter().zip(right).all(|(&a, &b)| mapped(a, b))
+        {
+            return Err("invalid mapped output wire".into());
+        }
+    }
+    Ok(())
 }
 
 pub type Pins = BTreeMap<String, Pin>;
@@ -78,11 +141,14 @@ pub fn bind(pin: &Pin, circuit: &[u8], witness: &[u8]) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary 5863949612cf2ade7a4161fc33e10d212f6601d526a7450b432f5ef03fa9ed7c Copy validated compiler outputs to the isolated job artifact
+// verus-boundary f9e3cf880ad6caa5e80c7200c157f6dfb2142da30c18011db35fbf03d6a8e460 Copy validated compiler outputs to the isolated job artifact
 pub(super) fn publish(out: &Path, dest: &Path, lock: &Lock) -> Result<()> {
     let from = out.join("finite");
     let to = dest.join("finite");
     fs::create_dir_all(&to)?;
+    let report: serde_json::Value = serde_json::from_slice(&fs::read(out.join("report.json"))?)?;
+    let rows = report["functions"].as_array().ok_or("missing functions")?;
+    let mut rule = false;
     for (name, pin) in load(lock)? {
         bind(
             &pin,
@@ -90,6 +156,31 @@ pub(super) fn publish(out: &Path, dest: &Path, lock: &Lock) -> Result<()> {
             &fs::read(from.join(format!("{name}.witness")))?,
         )
         .map_err(|e| format!("{name}: {e}"))?;
+        let row = rows
+            .iter()
+            .find(|r| r["name"] == name)
+            .ok_or("missing function")?;
+        let outputs = &row["finite"];
+        if outputs.get("substitution").is_some() != pin.substitution.is_some() {
+            return Err(format!("unexpected or missing substitution for {name}").into());
+        }
+        if pin.substitution.is_some() {
+            if !rule {
+                for ext in ["ocirc", "witness", "lrat"] {
+                    let file = format!("xor-self.{ext}");
+                    fs::copy(from.join(&file), to.join(&file))?;
+                }
+                rule = true;
+            }
+            for ext in ["before.ocirc", "os01"] {
+                let file = format!("{name}.{ext}");
+                fs::copy(from.join(&file), to.join(&file))?;
+            }
+            fs::write(
+                to.join(format!("{name}.outputs.json")),
+                serde_json::to_vec(outputs)?,
+            )?;
+        }
         for ext in ["ocirc", "witness", "lrat"] {
             let file = format!("{name}.{ext}");
             fs::copy(from.join(&file), to.join(&file))?;
@@ -98,7 +189,7 @@ pub(super) fn publish(out: &Path, dest: &Path, lock: &Lock) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary 16630c74d48680a3c8d534fb4b0be1393a1ebfb534cd70c7174b81ced09ec9f1 Read the baseline and proof files and invoke the pinned L0 reader
+// verus-boundary 74332d32ba8d10e9c3687a914430f3e97a70b69a2f0aa716c85dd26f4eb2488d Read the baseline and proof files and invoke the pinned L0 reader
 pub(super) fn verify(dest: &Path, lock: &Lock, checker: &Path, prior: &str) -> Result<()> {
     let pins = load(lock)?;
     history(&toml::from_str(&fs::read_to_string(prior)?)?, &pins)?;
@@ -108,6 +199,30 @@ pub(super) fn verify(dest: &Path, lock: &Lock, checker: &Path, prior: &str) -> R
         let witness = dir.join(format!("{name}.witness"));
         bind(pin, &fs::read(&circuit)?, &fs::read(&witness)?)
             .map_err(|e| format!("{name}: {e}"))?;
+        if let Some(sub) = &pin.substitution {
+            let original = dir.join(format!("{name}.before.ocirc"));
+            let map = dir.join(format!("{name}.os01"));
+            let before = fs::read(&original)?;
+            let outputs = fs::read(dir.join(format!("{name}.outputs.json")))?;
+            if format!("{:x}", Sha256::digest(&before)) != sub.before_sha256
+                || format!("{:x}", Sha256::digest(&outputs)) != sub.outputs_sha256
+            {
+                return Err(format!("unreviewed original circuit or outputs for {name}").into());
+            }
+            run(Command::new(checker)
+                .arg("substitute")
+                .arg("--before")
+                .arg(original)
+                .arg("--after")
+                .arg(&circuit)
+                .arg("--map")
+                .arg(&map)
+                .arg("--lemma")
+                .arg(dir.join("xor-self"))
+                .args(["--sha256", XOR_SELF]))?;
+            check_images(&before, &fs::read(map)?, &outputs)?;
+            println!("Verified {name} substitution and public output wires");
+        }
         run(Command::new(checker)
             .args(["finite", "--circuit"])
             .arg(circuit)

@@ -15,6 +15,17 @@ assert_eq!(omega_mediant([0, 1, 0, 1]), (true, [0, 2]));
 assert_eq!(omega_mediant([127; 4]), (true, [254, 254]));
 ```
 
+[rescale](packages/mm1_arith/rescale.omega) 把同一对分子和分母 `[n,d]` 传给 `mm1::mediant::mediant` 的两个参数，保留翻倍后的两个分量。例如 1/3 得到 2/6。分子取 0 到 127，分母取 1 到 127。驱动拒绝零分母或任一分量超过 127 的输入。两个输出均能用 8 位表示。
+
+构建时，[Verus](src/decision.rs) 证明生成函数返回 `[2*n,2*d]`，分母为正，且 `out[0] * d == n * out[1]`。构建还会用生成的 Rust 跑完 16,256 个合法输入。只有两个分量仍满足输入界限时，才可以再次倍扩。
+
+```rust
+use omega_science::omega_rescale;
+assert_eq!(omega_rescale([1, 3]), (true, [2, 6]));
+assert_eq!(omega_rescale([0, 1]), (true, [0, 2]));
+assert_eq!(omega_rescale([127, 127]), (true, [254, 254]));
+```
+
 [interval_step](packages/mm1_arith/interval_step.omega) 沿用同样的两组分数，另加一个方向位。端点有序时，设 `a/b <= c/d`，中介分数为 `m = (a+c)/(b+d)`。方向 0 返回 `[a/b, m]`，方向 1 返回 `[m, c/d]`。逆序输入仍按分量计算，不作区间解释。调用者每次只指定一步，不保证得到最佳逼近。四个原始输出均不超过 127 时才可继续作为输入。方向大于 1 等非法输入会触发生成的 Rust 断言，电路也会将其排除。
 
 ```rust
@@ -40,6 +51,8 @@ assert_eq!(omega_interval_step([1, 3, 1, 2, 1]), (true, [2, 5, 1, 2]));
 每个公开函数还在 `target_universe/finite/` 中生成一份 `.ocirc` 电路、`.witness` 见证和 `.lrat` 证明。L0 求值确认至少有一个输入满足前提，再验证该电路的前提与违规输出无法同时成立。结论覆盖电路编码的全部有限输入。源码翻译和机器码与电路的一致性仍需结合审查、Verus 和差分测试判断。
 
 [finite.toml](finite.toml) 按函数固定整个包文件和电路的 SHA-256 摘要，并按声明顺序展开寄存器中的输入。每个输入字占八个小端字节。隔离作业从基线提交取历史清单，禁止修改或删除已有记录。首次迁移时核对清单整体摘要。此后新增函数要用独立源文件，核对前提、违规输出和见证后再追加记录。同一电路允许换用另一份有效的 LRAT 推导。独立作业通过 `omegamm0-cli finite` 验证全部有限电路证书，无需安装 omegalang 或求解器。
+
+对 `rescale`，隔离作业还会核对 `finite.toml` 固定的原电路和输出线。`finite/rescale.outputs.json` 保存编译报告中简化前后的线号。`omegamm0-cli substitute` 核验共用的 `xor-self` 规则、两张电路图和 OS01 替换表。科研仓再按表逐位核对分支标志、结果和回退输出。结论从已审阅的原图及输出开始，源码到原图的翻译仍依赖编译器。
 
 Linux 环境需安装 Git、支持 Rust 2024 的工具链、GCC、curl、tar、sha256sum、unzip，并能访问 GitHub 和 Cargo。若 PATH 缺少 Bitwuzla，编译器自举脚本可在支持的平台上自行下载。进入仓库根目录执行以下命令。
 

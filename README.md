@@ -30,6 +30,25 @@ assert_eq!(omega_mediant([0, 1, 0, 1]), (true, [0, 2]));
 assert_eq!(omega_mediant([127; 4]), (true, [254, 254]));
 ```
 
+[rescale](packages/mm1_arith/rescale.omega) takes one such pair `[n, d]`
+and calls `mm1::mediant::mediant` with that pair twice. It keeps both
+doubled components, so 1/3 becomes 2/6. The numerator ranges from 0 to
+127 and the denominator from 1 to 127. The driver rejects a zero
+denominator or a component above 127. Both outputs fit in 8 bits.
+
+During `build`, [Verus](src/decision.rs) checks that the generated
+function returns `[2*n, 2*d]` with a positive denominator and that
+`out[0] * d == n * out[1]`. The build also runs the generated Rust on
+all 16,256 legal inputs. Only pairs within the input bounds can be
+scaled again.
+
+```rust
+use omega_science::omega_rescale;
+assert_eq!(omega_rescale([1, 3]), (true, [2, 6]));
+assert_eq!(omega_rescale([0, 1]), (true, [0, 2]));
+assert_eq!(omega_rescale([127, 127]), (true, [254, 254]));
+```
+
 [interval_step](packages/mm1_arith/interval_step.omega) takes the same two
 pairs and one direction bit. For ordered endpoints `a/b <= c/d`, let
 `m = (a+c)/(b+d)`. Direction 0 returns `[a/b, m]` and 1 returns `[m, c/d]`.
@@ -85,6 +104,8 @@ The kernel has zero axioms. Each public MM0 statement is a conditional conversio
 For every public function, the build adds `finite/<name>.ocirc`, `.witness` and `.lrat` under `target_universe`. L0 evaluates the witness to establish that the filter accepts at least one input. It then checks that no bit assignment can satisfy both the filter and the violation output of the pinned NAND circuit. This covers the encoded finite domain. Source translation and the connection to machine code still depend on review, Verus and differential checks.
 
 [finite.toml](finite.toml) binds each package file and circuit by SHA-256 and fixes the witness words in declaration order, flattened across register lanes. Each word occupies eight little-endian bytes. The isolated job compares these pins with the base commit, rejects changed or deleted records and sends all certificate triples to `omegamm0-cli finite` without installing omegalang or a solver. For the initial migration only, CI checks the digest of the entire pin file against the reviewed value. Add a new function in a new source file to preserve the existing byte commitments. Pin its circuit after reviewing its filter, violation output and witness against that source. A different LRAT derivation is allowed for the same circuit.
+
+For `rescale`, the isolated verifier also checks the original OC01 and public wire lists pinned in `finite.toml`. `finite/rescale.outputs.json` carries both sets of wire numbers from the compiler report. `omegamm0-cli substitute` validates the shared `xor-self` rule, the original and final circuits and the OS01 table. The verifier checks the branch flag and every result and fallback bit against the gate images in that table. These checks establish the circuit replacement given the reviewed original graph and outputs. They still rely on the source translation.
 
 Start at the repository root on Linux with Git, a Rust 2024 toolchain, GCC,
 curl, tar, sha256sum, unzip and network access to GitHub and Cargo. The
