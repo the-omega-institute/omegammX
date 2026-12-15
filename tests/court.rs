@@ -286,6 +286,34 @@ fn clipped_gap_checks_both_circuit_branches_and_word_order() {
 }
 
 #[test]
+fn window_checks_each_adjacent_order_and_the_full_span() {
+    use court::decision::valid_window;
+    for (p, span) in [
+        ([3, 5, 8], 5),
+        ([0, 0, 255], 255),
+        ([0, 255, 255], 255),
+        ([121, 122, 122], 1),
+        ([0; 3], 0),
+        ([255; 3], 0),
+    ] {
+        assert!(valid_window(p, true, span));
+        assert!(!valid_window(p, false, span));
+        assert!(!valid_window(p, true, span ^ 1));
+        assert!(!valid_window(p, true, u64::MAX));
+    }
+    for (p, span) in [
+        ([3, 2, 8], 5),
+        ([3, 9, 8], 5),
+        ([255, 0, 0], 1),
+        ([1, 127, 256], 255),
+        ([256; 3], 0),
+        ([u64::MAX; 3], 0),
+    ] {
+        assert!(!valid_window(p, true, span));
+    }
+}
+
+#[test]
 fn rescale_requires_exact_doubles_and_a_positive_denominator() {
     use court::decision::valid_rescale;
     for n in 0..=127 {

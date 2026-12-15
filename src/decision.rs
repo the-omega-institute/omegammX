@@ -114,6 +114,26 @@ pub fn check_generated_axes(p: [u64; 3]) -> (ok: bool)
         b[0] == p[0] && b[1] == p[1] && b[2] == p[2]
 }
 
+/// Check the span by adding it back to the start, including zero-length windows.
+pub fn valid_window(p: [u64; 3], active: bool, span: u64) -> (ok: bool)
+    ensures ok == (active && p[0] <= p[1] <= p[2] <= 255 && span == p[2] - p[0]),
+            ok ==> span <= 255 && p[0] + span == p[2],
+{
+    let [first, tick, last] = p;
+    active && first <= tick && tick <= last && last <= 255 &&
+        span <= 255 && first + span == last
+}
+
+#[cfg(verus_keep_ghost)]
+#[cfg(omega_generated)]
+fn check_generated_window(p: [u64; 3]) -> (ok: bool)
+    requires p[0] <= p[1] <= p[2] <= 255,
+    ensures ok,
+{
+    let (active, [span]) = generated::omega_window(p);
+    valid_window(p, active, span)
+}
+
 /// Every 24-bit value encodes one distinct point of the 8-bit cube.
 #[cfg(verus_keep_ghost)]
 #[cfg(omega_generated)]
@@ -127,6 +147,9 @@ fn check_cube() -> (count: u64)
     {
         let p = [i % 256, (i / 256) % 256, i / 65536];
         assert!(check_generated_axes(p));
+        if p[0] <= p[1] && p[1] <= p[2] {
+            assert!(check_generated_window(p));
+        }
         i += 1;
     }
     i
