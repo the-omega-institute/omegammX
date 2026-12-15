@@ -101,3 +101,9 @@ circuit_sha256 = "1a015ad2fc74b72dc652b95ccdb91b25e40038600c151b505a3713da9af94a
 source = "packages/mm4_observer/clipped_gap.omega"
 source_sha256 = "2db97ca195b1c21bf11af28cc5ceada85c6116e257fd204e8a192403f2f62b9f"
 inputs = [0, 1, 1, 0]
+
+[uncycle_axes]
+circuit_sha256 = "47830f0fccf293b402b2edba3d8007c0c0c9e2a89a35d39a86f0659666e70011"
+source = "packages/mm3_octarcon/uncycle_axes.omega"
+source_sha256 = "14eed5a514a1559c12dc5872ea2299a61b746514dbb1bf08075ccd6b8aea50a3"
+inputs = [1, 2, 3]

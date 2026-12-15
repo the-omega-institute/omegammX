@@ -270,15 +270,30 @@ Elapsed seconds below cover each phase separately. The circuit phase used
 8-bit coordinates and returns `[y, z, x]`. It reads lanes 2, 3, 1 in
 one-based order. Applying it to the positive basis vectors X, Y, Z gives
 Z, X, Y respectively. These images encode the signed permutation
-`[3, 1, 2]` among the [48 actions](tests/court.rs). Three calls recover
-the original coordinates. The MM0 conversions cover the witness
-bounds. The circuit and the generated Verus postcondition cover
-one call. The native round-trip check runs all 256³ triples.
+`[3, 1, 2]` among the [48 actions](tests/court.rs).
+
+The [inverse](packages/mm3_octarcon/uncycle_axes.omega) calls
+`mm3::octarcon::cycle_axes` twice. Its contract specifies `[z, x, y]`
+directly. The separate module keeps the original source digest and
+driver numbers intact. The forward call uses number 11 and the inverse
+uses 17. For each call the build checks all 192 output wires and the
+number of inlined preconditions, zero forward and three inverse.
+Each finite certificate covers one function. The six new MM0 conversions
+check bounds for the concrete witness `[1, 2, 3]`.
+
+[Verus](src/decision.rs) checks the generated functions against both
+coordinate formulas and proves that either composition returns the input.
+The build runs that check natively on all 256³ triples. A coordinate above
+255 fails the circuit input filter and the native driver's assertion.
+These checks cover this rotation and its inverse only.
 
 ```rust
-use omega_science::omega_cycle_axes;
+use omega_science::{omega_cycle_axes, omega_uncycle_axes};
 assert_eq!(omega_cycle_axes([1, 2, 3]), (true, [2, 3, 1]));
 assert_eq!(omega_cycle_axes([1, 0, 0]), (true, [0, 0, 1]));
+assert_eq!(omega_uncycle_axes([1, 2, 3]), (true, [3, 1, 2]));
+assert_eq!(omega_uncycle_axes([2, 3, 1]), (true, [1, 2, 3]));
+assert_eq!(omega_cycle_axes([3, 1, 2]), (true, [1, 2, 3]));
 ```
 
 [Lattice translation](packages/mm3_octarcon/translation.omega) uses

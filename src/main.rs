@@ -184,7 +184,7 @@ fn compiler(work: &Path, lock: &Lock) -> Result<Compiler> {
     Ok(compiler)
 }
 
-// verus-boundary fce6584272becb6d89b90525319e96782f734f850443fa531ffc5b032a6521dd Run the compiler, compare the mediant probes, run Verus and Cargo and publish artifacts
+// verus-boundary 7aa15e2b6d4a9461db4ca6b1bc058ea2bfb996250aaf7fd4f71a63ae9ae9d5cb Run the compiler, verified axis traversal, mediant probes and Cargo and publish artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Result<()> {
     let packages = lock
         .packages
@@ -210,15 +210,20 @@ fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Resul
     fs::rename(out.join("module.rs"), &library)?;
     let proof = out.join("decision.rs");
     fs::copy("src/decision.rs", &proof)?;
+    let axes = out.join("axes");
     run(Command::new(".chrono-harness/bin/verus")
         .args([
-            "--crate-type=lib",
+            "--compile",
             "--no-cheating",
             "--no-external-by-default",
             "--cfg",
             "omega_generated",
         ])
-        .arg(&proof))?;
+        .arg(&proof)
+        .arg("-o")
+        .arg(&axes))?;
+    run(&mut Command::new(axes))?;
+    println!("Verified both axis formulas and round trips on all 16777216 native points");
     let driver = fs::read_to_string(out.join("driver.rs"))?;
     fs::write(
         cargo.join("src/main.rs"),
@@ -353,6 +358,7 @@ pub fn finish_driver<T>(
     result
 }
 
+const AXES: [u64; 3] = [1, 2, 3];
 const PAIRS: [[u8; 4]; 4] = [
     [1, 3, 1, 2],
     [0, 1, 127, 127],
@@ -393,7 +399,7 @@ pub fn check_gap_circuit(circuit: &[u8], report: &[u8], cases: &[[u64; 4]]) -> R
     Ok(())
 }
 
-// verus-boundary 1580a84ae5544c55794c263c04d55ab0e5f9ad000de63572ed846e459ca6259b Stream native observations and driver requests to files and publish after both successful exits
+// verus-boundary 01545cf7fbd0b4db7dbd016a59ccdc86757375e95fd546bf2dcc8bca2e2374a6 Stream native observations and driver requests to files and publish after both successful exits
 fn write_tables(
     work: &Path,
     names: &[String],
@@ -441,6 +447,14 @@ fn write_tables(
     let states = finish_driver("native trace", result, || child.wait())?;
     {
         let mut stream = BufWriter::new(&mut input);
+        for name in ["cycle_axes", "uncycle_axes"] {
+            let id = names
+                .iter()
+                .position(|n| n == name)
+                .ok_or("missing axis function")?;
+            let [x, y, z] = AXES;
+            writeln!(stream, "{id} {x} {y} {z}")?;
+        }
         for [a, b, c, d] in PAIRS {
             writeln!(stream, "{mediant} {a} {b} {c} {d}")?;
             writeln!(stream, "{mediant} {c} {d} {a} {b}")?;
@@ -489,7 +503,7 @@ fn write_tables(
     Ok(())
 }
 
-// verus-boundary aa984d441c96f552fe62fa153c1b9e2dea28c98ae9211d845fa5c54038dd3ed5 Decode exactly the requested table rows and stream validated rat_step bytes
+// verus-boundary bfa7d77d9bc7aaf2c8a3ec74714210b0a25ff286dde3df520a4d32cdbb1eb961 Decode exactly the requested table rows and stream validated rat_step bytes
 pub fn read_tables(
     trace: &trace::Trace,
     states: usize,
@@ -498,6 +512,11 @@ pub fn read_tables(
 ) -> Result<(u64, [u8; 6])> {
     let sum = trace.read_totals(states, &mut output)?;
     let mut line = String::new();
+    let forward = trace::reply(&mut output, &mut line)?;
+    let inverse = trace::reply(&mut output, &mut line)?;
+    if !decision::valid_axes(AXES, forward, inverse) {
+        return Err("invalid native axis rotation".into());
+    }
     for [a, b, c, d] in PAIRS {
         let (ab, [p, q]) = trace::reply(&mut output, &mut line)?;
         let (ba, [r, s]) = trace::reply(&mut output, &mut line)?;
@@ -543,24 +562,33 @@ pub fn read_tables(
     Ok((sum, clock))
 }
 
-// verus-boundary 2f0c102a645710638a3815ccb45dfef0235feca0f3468532ba5e8d837ec5955a Decode compiler JSON and select coverage and expected output wires by function name
+// verus-boundary 4a655c70e3fa71c5a6460437b8829732c27d8250cd68936a3ba1fab860584597 Decode compiler JSON in driver order and select coverage and expected output wires by function name
 pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Result<()> {
     let report: Report = serde_json::from_slice(bytes)?;
     let mut names: BTreeSet<_> = expected.iter().collect();
     if !decision::inventory(names.len(), expected.len()) {
         return Err("invalid required functions".into());
     }
-    for row in report.functions {
-        let cycle = row.name == "cycle_axes";
-        if cycle
+    for (id, row) in report.functions.into_iter().enumerate() {
+        if expected.get(id) != Some(&row.name) {
+            return Err(format!("unexpected driver index {id} for {}", row.name).into());
+        }
+        let axes = match row.name.as_str() {
+            "cycle_axes" => Some(([67, 131, 3], 0)),
+            "uncycle_axes" => Some(([131, 3, 67], 3)),
+            _ => None,
+        };
+        if let Some((starts, _)) = axes
             && !row.finite.is_some_and(|out| {
                 out.input_bits == 192
                     && out.active == 2
                     && out.fallback.is_empty()
                     && out.result.len() == 3
-                    && decision::lane(&out.result[0], 67)
-                    && decision::lane(&out.result[1], 131)
-                    && decision::lane(&out.result[2], 3)
+                    && out
+                        .result
+                        .iter()
+                        .zip(starts)
+                        .all(|(w, first)| decision::lane(w, first))
             })
         {
             return Err("invalid axis cycle wiring".into());
@@ -574,7 +602,7 @@ pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Re
                 guarded.contains(&row.name),
                 row.active,
                 row.fallback,
-                cycle,
+                axes.map(|(_, required)| required),
             )
         {
             return Err(format!("invalid differential coverage for {}", row.name).into());

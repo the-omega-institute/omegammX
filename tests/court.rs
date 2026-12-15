@@ -585,6 +585,34 @@ fn differential_coverage_is_per_function() {
 }
 
 #[test]
+fn both_rotations_must_match_their_own_formula_and_domain() {
+    use court::decision::valid_axes;
+    for p @ [x, y, z] in [[1, 2, 3], [0, 255, 128], [0; 3], [255; 3]] {
+        let forward = (true, [y, z, x]);
+        let inverse = (true, [z, x, y]);
+        assert!(valid_axes(p, forward, inverse));
+        assert!(!valid_axes(p, (false, forward.1), inverse));
+        assert!(!valid_axes(p, forward, (false, inverse.1)));
+        if x != y {
+            assert!(!valid_axes(p, inverse, forward));
+        }
+        for i in 0..3 {
+            let mut a = forward;
+            let mut b = inverse;
+            a.1[i] ^= 1;
+            b.1[i] ^= 1;
+            assert!(!valid_axes(p, a, inverse));
+            assert!(!valid_axes(p, forward, b));
+        }
+    }
+    for v in [256, u64::MAX] {
+        for p @ [x, y, z] in [[v, 0, 0], [0, v, 0], [0, 0, v]] {
+            assert!(!valid_axes(p, (true, [y, z, x]), (true, [z, x, y])));
+        }
+    }
+}
+
+#[test]
 fn direct_wiring_requires_the_entire_axis_cycle() {
     let row = json!({
         "name": "cycle_axes", "nodes": 0, "obligations": 0,
@@ -604,6 +632,44 @@ fn direct_wiring_requires_the_entire_axis_cycle() {
         check_report(&serde_json::to_vec(&report).unwrap(), &[name], &[])
     };
     check(row.clone()).unwrap();
+    let mut inverse = row.clone();
+    inverse["name"] = json!("uncycle_axes");
+    inverse["obligations"] = json!(3);
+    inverse["finite"]["result"]
+        .as_array_mut()
+        .unwrap()
+        .rotate_left(1);
+    check(inverse.clone()).unwrap();
+    for wrong in [0, 1, 2, 4] {
+        let mut bad = inverse.clone();
+        bad["obligations"] = json!(wrong);
+        assert!(check(bad).is_err());
+    }
+    let pair = |rows| {
+        let report = json!({"functions":rows, "diff_test":5000});
+        check_report(
+            &serde_json::to_vec(&report).unwrap(),
+            &["cycle_axes".into(), "uncycle_axes".into()],
+            &[],
+        )
+    };
+    pair([row.clone(), inverse.clone()]).unwrap();
+    assert!(pair([inverse.clone(), row.clone()]).is_err());
+    for (source, other) in [(&row, &inverse), (&inverse, &row)] {
+        let mut swapped = source.clone();
+        swapped["finite"] = other["finite"].clone();
+        assert!(check(swapped).is_err());
+        let mut wrong = source.clone();
+        wrong["obligations"] = other["obligations"].clone();
+        assert!(check(wrong).is_err());
+        for lane in 0..3 {
+            for bit in 0..64 {
+                let mut bad = source.clone();
+                bad["finite"]["result"][lane][bit] = json!(1);
+                assert!(check(bad).is_err());
+            }
+        }
+    }
     for (path, value) in [
         ("/name", json!("add")),
         ("/nodes", json!(1)),
@@ -615,13 +681,14 @@ fn direct_wiring_requires_the_entire_axis_cycle() {
         ("/finite/active", json!(1)),
         ("/finite/input_bits", json!(191)),
         ("/finite/fallback", json!([[1]])),
-        ("/finite/result/0", row["finite"]["result"][1].clone()),
-        ("/finite/result/1/63", json!(193)),
+        ("/finite/result/0", json!([3])),
+        ("/finite/result/1/63", json!(1)),
         ("/finite/result/2", json!([])),
     ] {
-        let mut bad = row.clone();
-        *bad.pointer_mut(path).unwrap() = value;
-        assert!(check(bad).is_err(), "{path}");
+        for mut bad in [row.clone(), inverse.clone()] {
+            *bad.pointer_mut(path).unwrap() = value.clone();
+            assert!(check(bad).is_err(), "{path}");
+        }
     }
 }
 
@@ -1088,6 +1155,7 @@ fn driver_output_requires_every_table_row_and_eof() {
     use std::fmt::Write;
     let trace = Trace::from_checkpoints(&[[0, 1, 0, 0], [1, 0, 0, 1]]).unwrap();
     let mut data = "true [1]\ntrue [1]\n".to_owned();
+    data.push_str("true [2, 3, 1]\ntrue [3, 1, 2]\n");
     for (pair, left, right) in [
         ([2, 5], [1, 3, 2, 5], [2, 5, 1, 2]),
         ([127, 128], [0, 1, 127, 128], [127, 128, 127, 127]),
@@ -1113,6 +1181,8 @@ fn driver_output_requires_every_table_row_and_eof() {
     let reject = |s: &str| assert!(read_tables(&trace, 2, s.as_bytes(), std::io::sink()).is_err());
     reject(data.strip_prefix("true [1]\n").unwrap());
     reject(&format!("true [1]\n{data}"));
+    reject(&data.replacen("true [2, 3, 1]", "false [2, 3, 1]", 1));
+    reject(&data.replacen("true [3, 1, 2]", "true [2, 3, 1]", 1));
     reject(&data.replacen("true [2, 5]", "false [2, 5]", 1));
     reject(&data.replacen("true [1, 3, 2, 5]", "false [1, 3, 2, 5]", 1));
     reject(&data.replacen("[1, 3, 2, 5]", "[2, 5, 1, 2]", 1));

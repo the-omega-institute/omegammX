@@ -111,12 +111,19 @@ Verus 覆盖有序转移、区间计数和总量守恒、停机守卫、门引�
 
 ## 几何与有限观测
 
-[三轴循环](packages/mm3_octarcon/cycle_axes.omega) 接收三个 8 位坐标，按第 2、3、1 槽的顺序返回 `[y,z,x]`。分别输入正基向量 X、Y、Z 时，输出依次为 Z、X、Y。按基向量像编码即为[已有 48 个带符号置换](tests/court.rs)中的 `[3,1,2]`。MM0 转换核对见证的界限，有限电路和生成的 Verus 后置条件覆盖一次调用。原生验收遍历全部 256³ 个点，检查连续调用三次后恢复原坐标。
+[三轴循环](packages/mm3_octarcon/cycle_axes.omega) 接收三个 8 位坐标，按第 2、3、1 槽的顺序返回 `[y,z,x]`。分别输入正基向量 X、Y、Z 时，输出依次为 Z、X、Y。按基向量像编码即为[已有 48 个带符号置换](tests/court.rs)中的 `[3,1,2]`。
+
+[逆旋转](packages/mm3_octarcon/uncycle_axes.omega) 连续调用两次 `mm3::octarcon::cycle_axes`，契约直接规定输出为 `[z,x,y]`。独立模块保留了原文件摘要和原有驱动编号。正向编号为 11，逆向为 17。构建逐一核对两个函数各自的 192 个输出引脚和内联前提数，正向为零条，逆向为三条。每份有限证书覆盖一个函数。新增的六条 MM0 转换核对具体见证 `[1,2,3]` 的界限。
+
+[Verus](src/decision.rs) 对照两套坐标公式检查生成函数，证明两种复合顺序都恢复输入。构建还会原生遍历全部 256³ 个点并执行同一检查。任一坐标超过 255 时，电路会过滤输入，原生驱动会触发断言。这些检查只覆盖该旋转及其逆旋转。
 
 ```rust
-use omega_science::omega_cycle_axes;
+use omega_science::{omega_cycle_axes, omega_uncycle_axes};
 assert_eq!(omega_cycle_axes([1, 2, 3]), (true, [2, 3, 1]));
 assert_eq!(omega_cycle_axes([1, 0, 0]), (true, [0, 0, 1]));
+assert_eq!(omega_uncycle_axes([1, 2, 3]), (true, [3, 1, 2]));
+assert_eq!(omega_uncycle_axes([2, 3, 1]), (true, [1, 2, 3]));
+assert_eq!(omega_cycle_axes([3, 1, 2]), (true, [1, 2, 3]));
 ```
 
 [格点平移](packages/mm3_octarcon/translation.omega) 用多个 64 位字表示一个坐标，最低有效字在前。先给出起点的所有字，再给出位移的所有字。见证中每个字占八个小端字节。`Nat` 内的进位和借位会跨字传递，`Reg` 各槽仍然独立。
