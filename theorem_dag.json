@@ -339,6 +339,50 @@
     "signature": "theorem interval_step_witness: $ claim ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) $ > $ claim ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
     "uses": []
   },
+  "margin_sound": {
+    "signature": "theorem margin_sound: $ claim ( b1 ( b1 ( b0 ( b0 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s100 ( s110 ( s110 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "margin_trace1": {
+    "signature": "theorem margin_trace1: $ claim ( b0 ( b1 ( b0 n0 ) ) ) $ > $ claim ( s110 ( s100 ( s110 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "margin_trace2": {
+    "signature": "theorem margin_trace2: $ claim ( b0 ( b0 ( b0 ( b0 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s000 ( s110 ( s000 ( s110 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "margin_trace3": {
+    "signature": "theorem margin_trace3: $ claim ( b0 ( b1 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "margin_trace4": {
+    "signature": "theorem margin_trace4: $ claim ( b0 ( b0 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s110 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "margin_trace5": {
+    "signature": "theorem margin_trace5: $ claim ( b1 ( b0 ( b1 ( b0 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s110 ( s100 ( s110 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "margin_trace6": {
+    "signature": "theorem margin_trace6: $ claim ( b1 ( b1 ( b0 ( b0 n0 ) ) ) ) $ > $ claim ( s010 dead ( s111 dead ( s011 dead ( s101 n0 dead ) ) ) ) $;",
+    "uses": []
+  },
+  "margin_trace7": {
+    "signature": "theorem margin_trace7: $ claim ( b0 ( b1 ( b0 n0 ) ) ) $ > $ claim ( s110 ( s100 ( s110 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "margin_trace8": {
+    "signature": "theorem margin_trace8: $ claim ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( a110 dead ( a101 dead ( a111 dead ( b1 n0 ) ) ) ) $;",
+    "uses": []
+  },
+  "margin_trace9": {
+    "signature": "theorem margin_trace9: $ claim ( b1 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s100 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "margin_witness": {
+    "signature": "theorem margin_witness: $ claim ( b0 ( b0 ( b0 n0 ) ) ) $ > $ claim ( s110 ( s000 ( s110 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
   "mediant_sound": {
     "signature": "theorem mediant_sound: $ claim ( b0 ( b1 ( b0 ( b1 ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) dead ) dead ) dead ) dead ) $;",
     "uses": []

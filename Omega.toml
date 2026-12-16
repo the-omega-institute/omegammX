@@ -1,6 +1,6 @@
 # The L0 kernel is pinned to the v1.0.0 release.
 omegamm0 = "72fd0dc6e00b1372a3241f5c99b406d055e9fdd4"
-omegalang = "cd2199a26ff75ff394330948ac2c2d26addb97fc"
+omegalang = "f2887650b1970eb11574abe1fad4a536b10734c5"
 genesis_sha256 = "b557b10b3fea4c2093cdf047bfd69127f3ec264f77ca9c9c9192e29fb3b9e825"
 mm0_rs = "741fc4ba9b64d1237a641372341aeff2987c45b3"
 mm0_c = "0d414c0bfdaaeb7fea571895127abc1fa5a3d956"
@@ -24,6 +24,7 @@ packages = [
     "packages/mm1_arith/rescale.omega",
     "packages/mm4_observer/window.omega",
     "packages/mm4_observer/try_window.omega",
+    "packages/mm4_observer/margin.omega",
 ]
 functions = [
     "add", "transfer", "rat_step", "arc3", "clock_gap", "axis_cost", "mediant",
@@ -33,8 +34,9 @@ functions = [
     "rescale",
     "window",
     "try_window",
+    "margin",
 ]
-guarded = ["transfer", "rat_step", "spend", "clipped_gap", "try_window"]
+guarded = ["transfer", "rat_step", "spend", "clipped_gap", "try_window", "margin"]
 
 # Ordered [5/2, 5/3]. Each checkpoint is [time, e2, e3, e5].
 checkpoints = [[0,4,6,0], [1,3,6,1], [4,0,6,4], [10,0,0,10]]
