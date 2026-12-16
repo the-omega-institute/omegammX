@@ -856,6 +856,18 @@
       ]
     },
     {
+      "path": "packages/mm3_octarcon/coordinate.omega",
+      "owner": "science-universe",
+      "surface": "product",
+      "cost": "unmeasured",
+      "edges": [
+        {
+          "kind": "test-execution",
+          "to": "test:science-tests"
+        }
+      ]
+    },
+    {
       "path": "packages/mm3_octarcon/reflect.omega",
       "owner": "science-universe",
       "surface": "product",

@@ -135,3 +135,9 @@ circuit_sha256 = "de8ae71a8088cbb069251e17c818e3e3b4455ec35779fca4a475268c4e8d84
 source = "packages/mm4_observer/margin.omega"
 source_sha256 = "4b32a2d34df911bc9924373414984e9bf25690e43259e9fde76b75e9560bd2d2"
 inputs = [5, 7, 10]
+
+[coordinate]
+circuit_sha256 = "076b6ec2bd91f6397aa23389f95369d12a928751125cb4905b21207619c2e57f"
+source = "packages/mm3_octarcon/coordinate.omega"
+source_sha256 = "d2b970985587f09799fa6c66a77a02f77ec61b99803e42a4230485b8403bcd6a"
+inputs = [3, 5, 8, 1]

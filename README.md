@@ -317,6 +317,23 @@ assert_eq!(omega_uncycle_axes([2, 3, 1]), (true, [1, 2, 3]));
 assert_eq!(omega_cycle_axes([3, 1, 2]), (true, [1, 2, 3]));
 ```
 
+[coordinate](packages/mm3_octarcon/coordinate.omega) reads one lane of
+an 8-bit point with `p[axis]`. Driver function 22 takes `[x, y, z, axis]`.
+The zero-based axis numbers 0, 1 and 2 select X, Y and Z respectively.
+The driver rejects an axis above 2 or any coordinate above 255, even
+when that coordinate is not selected.
+
+```rust
+use omega_science::omega_coordinate;
+assert_eq!(omega_coordinate([3, 5, 8, 0]), (true, [3]));
+assert_eq!(omega_coordinate([3, 5, 8, 1]), (true, [5]));
+assert_eq!(omega_coordinate([3, 5, 8, 2]), (true, [8]));
+```
+
+During the same 256³ traversal, the build calls the generated function
+for all three axes at each point. The [Verus check](src/decision.rs)
+compares each flag and value with the corresponding X, Y or Z component.
+
 [Lattice translation](packages/mm3_octarcon/translation.omega) uses
 multiple 64-bit words for one coordinate. List the least significant
 word first and put all words of the starting point before the offset.

@@ -1,6 +1,6 @@
 # The L0 kernel is pinned to the v1.0.0 release.
 omegamm0 = "72fd0dc6e00b1372a3241f5c99b406d055e9fdd4"
-omegalang = "f2887650b1970eb11574abe1fad4a536b10734c5"
+omegalang = "783ecb04e3fcd391ad2685755362a6522c92fa95"
 genesis_sha256 = "b557b10b3fea4c2093cdf047bfd69127f3ec264f77ca9c9c9192e29fb3b9e825"
 mm0_rs = "741fc4ba9b64d1237a641372341aeff2987c45b3"
 mm0_c = "0d414c0bfdaaeb7fea571895127abc1fa5a3d956"
@@ -25,6 +25,7 @@ packages = [
     "packages/mm4_observer/window.omega",
     "packages/mm4_observer/try_window.omega",
     "packages/mm4_observer/margin.omega",
+    "packages/mm3_octarcon/coordinate.omega",
 ]
 functions = [
     "add", "transfer", "rat_step", "arc3", "clock_gap", "axis_cost", "mediant",
@@ -35,6 +36,7 @@ functions = [
     "window",
     "try_window",
     "margin",
+    "coordinate",
 ]
 guarded = ["transfer", "rat_step", "spend", "clipped_gap", "try_window", "margin"]
 

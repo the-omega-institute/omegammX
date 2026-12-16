@@ -693,6 +693,27 @@ fn differential_coverage_is_per_function() {
 }
 
 #[test]
+fn coordinate_checks_the_selected_lane_and_the_whole_point() {
+    use court::decision::valid_coordinate;
+    for p in [[3, 5, 8], [0, 128, 255], [255; 3], [0; 3]] {
+        for (axis, value) in p.into_iter().enumerate() {
+            let axis = axis as u64;
+            assert!(valid_coordinate(p, axis, true, value));
+            assert!(!valid_coordinate(p, axis, false, value));
+            assert!(!valid_coordinate(p, axis, true, value ^ 1));
+            for lane in 0..3 {
+                let mut bad = p;
+                bad[lane] = 256;
+                assert!(!valid_coordinate(bad, axis, true, bad[axis as usize]));
+            }
+        }
+    }
+    for axis in [3, 255, 256, u64::MAX] {
+        assert!(!valid_coordinate([8; 3], axis, true, 8));
+    }
+}
+
+#[test]
 fn both_rotations_must_match_their_own_formula_and_domain() {
     use court::decision::valid_axes;
     for p @ [x, y, z] in [[1, 2, 3], [0, 255, 128], [0; 3], [255; 3]] {
@@ -1264,6 +1285,7 @@ fn driver_output_requires_every_table_row_and_eof() {
     let trace = Trace::from_checkpoints(&[[0, 1, 0, 0], [1, 0, 0, 1]]).unwrap();
     let mut data = "true [1]\ntrue [1]\n".to_owned();
     data.push_str("true [2, 3, 1]\ntrue [3, 1, 2]\n");
+    data.push_str("true [1]\ntrue [2]\ntrue [3]\n");
     for (pair, left, right) in [
         ([2, 5], [1, 3, 2, 5], [2, 5, 1, 2]),
         ([127, 128], [0, 1, 127, 128], [127, 128, 127, 127]),
@@ -1293,6 +1315,8 @@ fn driver_output_requires_every_table_row_and_eof() {
     reject(&format!("true [1]\n{data}"));
     reject(&data.replacen("true [2, 3, 1]", "false [2, 3, 1]", 1));
     reject(&data.replacen("true [3, 1, 2]", "true [2, 3, 1]", 1));
+    reject(&data.replacen("true [2]\ntrue [3]", "true [3]\ntrue [2]", 1));
+    reject(&data.replacen("true [2]", "false [2]", 1));
     reject(&data.replacen("true [2, 5]", "false [2, 5]", 1));
     reject(&data.replacen("true [1, 3, 2, 5]", "false [1, 3, 2, 5]", 1));
     reject(&data.replacen("[1, 3, 2, 5]", "[2, 5, 1, 2]", 1));
@@ -1306,7 +1330,7 @@ fn driver_output_requires_every_table_row_and_eof() {
     reject(&data.replacen("true [2, 12]", "true [12, 2]", 1));
     reject(&data.replacen("true [245, 255]", "true [245, 254]", 1));
     reject(&data.replacen("false [0, 0]\ntrue [3]", "true [0, 0]\ntrue [3]", 1));
-    reject(&data.replacen("true [3]", "true [1]", 1));
+    reject(&data.replacen("true [3]\ntrue [1]", "true [1]\ntrue [1]", 1));
     reject(&data.replacen("true [2]\nfalse [0]", "true [2]\nfalse [1]", 1));
     reject(data.strip_suffix("true [0]\n").unwrap());
     reject(data.trim_end());

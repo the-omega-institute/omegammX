@@ -184,7 +184,7 @@ fn compiler(work: &Path, lock: &Lock) -> Result<Compiler> {
     Ok(compiler)
 }
 
-// verus-boundary d9977dbc68f85435dfef4cbfed7b1b56b7ae6e2644380455eef2ca1d7841d160 Run the compiler, verified axis, window and fraction traversals, mediant probes and Cargo and publish artifacts
+// verus-boundary 9d421861829c106a40dc8d6fe485921d44077c6e355e565b33ea5be171aa7a0f Run the compiler, verified axis, window and fraction traversals, mediant probes and Cargo and publish artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Result<()> {
     let packages = lock
         .packages
@@ -224,6 +224,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Resul
         .arg(&checks))?;
     run(&mut Command::new(checks))?;
     println!("Verified both axis formulas and round trips on all 16777216 native points");
+    println!("Verified all three coordinate projections on all 16777216 native points");
     println!("Verified the native window span on every ordered 8-bit triple");
     println!("Verified native try_window on every 8-bit triple with first <= tick");
     println!(
@@ -416,7 +417,7 @@ pub fn check_gap_circuit(circuit: &[u8], report: &[u8], cases: &[[u64; 4]]) -> R
     Ok(())
 }
 
-// verus-boundary b27d4226d751b9132628f80cf3e9857e72cb9521ee738bffa1c523e846c01141 Stream native observations and driver requests to files and publish after both successful exits
+// verus-boundary 7564f38dac5f223bea6693870560ebe5f7833307576425f25c381986a5440635 Stream native observations and driver requests to files and publish after both successful exits
 fn write_tables(
     work: &Path,
     names: &[String],
@@ -464,13 +465,20 @@ fn write_tables(
     let states = finish_driver("native trace", result, || child.wait())?;
     {
         let mut stream = BufWriter::new(&mut input);
+        let [x, y, z] = AXES;
         for name in ["cycle_axes", "uncycle_axes"] {
             let id = names
                 .iter()
                 .position(|n| n == name)
                 .ok_or("missing axis function")?;
-            let [x, y, z] = AXES;
             writeln!(stream, "{id} {x} {y} {z}")?;
+        }
+        let coordinate = names
+            .iter()
+            .position(|n| n == "coordinate")
+            .ok_or("missing coordinate")?;
+        for axis in 0..3 {
+            writeln!(stream, "{coordinate} {x} {y} {z} {axis}")?;
         }
         for [a, b, c, d] in PAIRS {
             writeln!(stream, "{mediant} {a} {b} {c} {d}")?;
@@ -532,7 +540,7 @@ fn write_tables(
     Ok(())
 }
 
-// verus-boundary af6a93635fe5036a60d2d837ea3121b6ee8f8b7f860b5db2e7c1743f36e00a01 Decode exactly the requested table rows and stream validated rat_step bytes
+// verus-boundary 3e1201a813c58aef58fd6439754d6e40d2239af88dd8079864319d89da653339 Decode exactly the requested table rows and stream validated rat_step bytes
 pub fn read_tables(
     trace: &trace::Trace,
     states: usize,
@@ -545,6 +553,12 @@ pub fn read_tables(
     let inverse = trace::reply(&mut output, &mut line)?;
     if !decision::valid_axes(AXES, forward, inverse) {
         return Err("invalid native axis rotation".into());
+    }
+    for axis in 0..3 {
+        let (active, [value]) = trace::reply(&mut output, &mut line)?;
+        if !decision::valid_coordinate(AXES, axis, active, value) {
+            return Err(format!("invalid native coordinate for axis {axis}").into());
+        }
     }
     for [a, b, c, d] in PAIRS {
         let (ab, [p, q]) = trace::reply(&mut output, &mut line)?;
