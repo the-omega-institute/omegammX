@@ -99,6 +99,186 @@
     "signature": "theorem cap_reading_witness: $ claim n0 $ > $ claim n0 $;",
     "uses": []
   },
+  "chamber_sound": {
+    "signature": "theorem chamber_sound: $ claim ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace1": {
+    "signature": "theorem chamber_trace1: $ claim ( b1 ( b1 ( b0 ( b0 n0 ) ) ) ) $ > $ claim ( s010 dead ( s001 dead ( s011 dead ( s101 n0 dead ) ) ) ) $;",
+    "uses": []
+  },
+  "chamber_trace10": {
+    "signature": "theorem chamber_trace10: $ claim ( b1 ( b1 ( b1 deficit ) ) ) $ > $ claim ( s010 dead ( s001 dead ( s111 dead deficit ) ) ) $;",
+    "uses": []
+  },
+  "chamber_trace11": {
+    "signature": "theorem chamber_trace11: $ claim ( b1 ( b1 n0 ) ) $ > $ claim ( a100 ( a100 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace12": {
+    "signature": "theorem chamber_trace12: $ claim ( b0 ( b0 ( b0 ( b0 n0 ) ) ) ) $ > $ claim ( s000 ( s000 ( s000 ( s110 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace13": {
+    "signature": "theorem chamber_trace13: $ claim ( b0 ( b0 ( b1 ( b1 deficit ) ) ) ) $ > $ claim ( s000 ( s000 ( s100 ( s010 dead deficit ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace14": {
+    "signature": "theorem chamber_trace14: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "chamber_trace15": {
+    "signature": "theorem chamber_trace15: $ claim ( b0 ( b0 n0 ) ) $ > $ claim ( s110 ( s110 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace16": {
+    "signature": "theorem chamber_trace16: $ claim ( b1 n0 ) $ > $ claim ( a100 n0 dead ) $;",
+    "uses": []
+  },
+  "chamber_trace17": {
+    "signature": "theorem chamber_trace17: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "chamber_trace18": {
+    "signature": "theorem chamber_trace18: $ claim ( b1 ( b1 n0 ) ) $ > $ claim ( a100 ( a100 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace19": {
+    "signature": "theorem chamber_trace19: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "chamber_trace2": {
+    "signature": "theorem chamber_trace2: $ claim ( b0 ( b0 ( b0 ( b0 n0 ) ) ) ) $ > $ claim ( s000 ( s000 ( s000 ( s110 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace20": {
+    "signature": "theorem chamber_trace20: $ claim ( b1 ( b1 n0 ) ) $ > $ claim ( a100 ( a100 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace21": {
+    "signature": "theorem chamber_trace21: $ claim ( b1 ( b0 deficit ) ) $ > $ claim ( s010 dead ( s011 dead deficit ) ) $;",
+    "uses": []
+  },
+  "chamber_trace22": {
+    "signature": "theorem chamber_trace22: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "chamber_trace23": {
+    "signature": "theorem chamber_trace23: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "chamber_trace24": {
+    "signature": "theorem chamber_trace24: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "chamber_trace25": {
+    "signature": "theorem chamber_trace25: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "chamber_trace26": {
+    "signature": "theorem chamber_trace26: $ claim ( b1 ( b1 n0 ) ) $ > $ claim ( a100 ( a100 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace27": {
+    "signature": "theorem chamber_trace27: $ claim ( b1 ( b0 deficit ) ) $ > $ claim ( s010 dead ( s011 dead deficit ) ) $;",
+    "uses": []
+  },
+  "chamber_trace28": {
+    "signature": "theorem chamber_trace28: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "chamber_trace29": {
+    "signature": "theorem chamber_trace29: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "chamber_trace3": {
+    "signature": "theorem chamber_trace3: $ claim ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace30": {
+    "signature": "theorem chamber_trace30: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "chamber_trace31": {
+    "signature": "theorem chamber_trace31: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "chamber_trace32": {
+    "signature": "theorem chamber_trace32: $ claim ( b1 ( b1 n0 ) ) $ > $ claim ( a100 ( a100 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace33": {
+    "signature": "theorem chamber_trace33: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace34": {
+    "signature": "theorem chamber_trace34: $ claim ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace35": {
+    "signature": "theorem chamber_trace35: $ claim ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace36": {
+    "signature": "theorem chamber_trace36: $ claim ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace37": {
+    "signature": "theorem chamber_trace37: $ claim ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace38": {
+    "signature": "theorem chamber_trace38: $ claim ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace39": {
+    "signature": "theorem chamber_trace39: $ claim ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace4": {
+    "signature": "theorem chamber_trace4: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace40": {
+    "signature": "theorem chamber_trace40: $ claim ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace41": {
+    "signature": "theorem chamber_trace41: $ claim ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace42": {
+    "signature": "theorem chamber_trace42: $ claim ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace43": {
+    "signature": "theorem chamber_trace43: $ claim ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace5": {
+    "signature": "theorem chamber_trace5: $ claim ( b1 ( b1 ( b1 ( b0 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s110 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace6": {
+    "signature": "theorem chamber_trace6: $ claim ( b1 ( b0 ( b1 ( b0 n0 ) ) ) ) $ > $ claim ( s010 dead ( s011 dead ( s001 dead ( s101 n0 dead ) ) ) ) $;",
+    "uses": []
+  },
+  "chamber_trace7": {
+    "signature": "theorem chamber_trace7: $ claim ( b1 ( b0 ( b0 n0 ) ) ) $ > $ claim ( s010 dead ( s011 dead ( s101 n0 dead ) ) ) $;",
+    "uses": []
+  },
+  "chamber_trace8": {
+    "signature": "theorem chamber_trace8: $ claim ( b1 ( b1 n0 ) ) $ > $ claim ( a100 ( a100 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "chamber_trace9": {
+    "signature": "theorem chamber_trace9: $ claim ( b1 ( b1 ( b0 ( b0 n0 ) ) ) ) $ > $ claim ( s010 dead ( s001 dead ( s011 dead ( s101 n0 dead ) ) ) ) $;",
+    "uses": []
+  },
+  "chamber_witness": {
+    "signature": "theorem chamber_witness: $ claim ( b1 ( b0 ( b1 ( b0 n0 ) ) ) ) $ > $ claim ( s010 dead ( s011 dead ( s001 dead ( s101 n0 dead ) ) ) ) $;",
+    "uses": []
+  },
   "clipped_gap_sound": {
     "signature": "theorem clipped_gap_sound: $ claim n0 $ > $ claim n0 $;",
     "uses": []

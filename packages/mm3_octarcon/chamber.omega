@@ -1,0 +1,25 @@
+module mm3::orbits;
+
+// The least point under independent axis reflections and permutations.
+// Bind the three reflected slots to v, then specify each output separately.
+fn chamber(p: Reg[3,4]) -> Reg[3,4]
+    witness(p=[3,5,8])
+    requires p[0] <= 8 && p[1] <= 8 && p[2] <= 8
+    ensures result == fold(i in 0..1, v:Reg[3,4]=[
+        select(p[0]<=4,p[0],8-p[0]),
+        select(p[1]<=4,p[1],8-p[1]),
+        select(p[2]<=4,p[2],8-p[2])] => [
+        select(select(v[0]<=v[1],v[0],v[1]) <= select(select(v[0]<=v[1],v[1],v[0])<=v[2],select(v[0]<=v[1],v[1],v[0]),v[2]),
+               select(v[0]<=v[1],v[0],v[1]),select(select(v[0]<=v[1],v[1],v[0])<=v[2],select(v[0]<=v[1],v[1],v[0]),v[2])),
+        select(select(v[0]<=v[1],v[0],v[1]) <= select(select(v[0]<=v[1],v[1],v[0])<=v[2],select(v[0]<=v[1],v[1],v[0]),v[2]),
+               select(select(v[0]<=v[1],v[1],v[0])<=v[2],select(v[0]<=v[1],v[1],v[0]),v[2]),select(v[0]<=v[1],v[0],v[1])),
+        select(select(v[0]<=v[1],v[1],v[0])<=v[2],v[2],select(v[0]<=v[1],v[1],v[0]))])
+{
+    let x = select(p[0] <= 4, p[0], 8-p[0]);
+    let y = select(p[1] <= 4, p[1], 8-p[1]);
+    let z = select(p[2] <= 4, p[2], 8-p[2]);
+    let xy = select(x <= y, [x,y], [y,x]);
+    let yz = select(xy[1] <= z, [xy[1],z], [z,xy[1]]);
+    let low = select(xy[0] <= yz[0], [xy[0],yz[0]], [yz[0],xy[0]]);
+    return [low[0],low[1],yz[1]];
+}

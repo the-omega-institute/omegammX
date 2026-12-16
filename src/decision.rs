@@ -166,15 +166,75 @@ pub fn valid_symmetry(p: [u64; 7], active: bool, out: [u64; 3]) -> (ok: bool)
         same_or_reflected(p[1], p[4], y) && same_or_reflected(p[2], p[5], z)
 }
 
+pub open spec fn folded(t: u64) -> int {
+    if t <= 4 { t as int } else { 8 - t }
+}
+
+fn half_slot(t: u64) -> (v: u64)
+    requires t <= 8,
+    ensures v == folded(t), v <= 4,
+{
+    let distance = if t <= 4 { 4 - t } else { t - 4 };
+    4 - distance
+}
+
+/// A sorted permutation keeps multiplicities, including ties at either end.
+pub open spec fn representative(p: [u64; 3], out: [u64; 3]) -> bool {
+    let x = folded(p[0]);
+    let y = folded(p[1]);
+    let z = folded(p[2]);
+    let r = (out[0] as int, out[1] as int, out[2] as int);
+    out[0] <= out[1] <= out[2] <= 4 &&
+        (r == (x,y,z) || r == (x,z,y) || r == (y,x,z) ||
+         r == (y,z,x) || r == (z,x,y) || r == (z,y,x))
+}
+
+/// The two extremes and the sum determine the middle slot independently.
+pub fn valid_chamber(p: [u64; 3], active: bool, out: [u64; 3]) -> (ok: bool)
+    ensures ok == (active && p[0] <= 8 && p[1] <= 8 && p[2] <= 8 && representative(p, out)),
+{
+    if !active || p[0] > 8 || p[1] > 8 || p[2] > 8 { return false; }
+    let [a,b,c] = out;
+    let (x,y,z) = (half_slot(p[0]), half_slot(p[1]), half_slot(p[2]));
+    a <= b && b <= c && c <= 4 &&
+        a == x.min(y).min(z) && c == x.max(y).max(z) && a + b + c == x + y + z
+}
+
 #[cfg(verus_keep_ghost)]
 #[cfg(omega_generated)]
-fn check_generated_symmetry(p: [u64; 7]) -> (ok: bool)
+fn check_generated_chamber(p: [u64; 3]) -> (out: [u64; 3])
+    requires p[0] <= 8, p[1] <= 8, p[2] <= 8,
+    ensures representative(p, out),
+{
+    let (active, out) = generated::omega_chamber(p);
+    assert!(valid_chamber(p, active, out));
+    out
+}
+
+proof fn unique_representative(p: [u64; 3], a: [u64; 3], b: [u64; 3])
+    requires representative(p, a), representative(p, b),
+    ensures a == b,
+{
+    assert(a[0] == b[0]);
+    assert(a[2] == b[2]);
+}
+
+#[cfg(verus_keep_ghost)]
+#[cfg(omega_generated)]
+fn check_generated_symmetry(p: [u64; 7], expected: [u64; 3]) -> (ok: bool)
     requires p[0] <= 8, p[1] <= 8, p[2] <= 8,
         p[3] <= 1, p[4] <= 1, p[5] <= 1, p[6] <= 5,
+        representative([p[0],p[1],p[2]], expected),
     ensures ok,
 {
     let (active, out) = generated::omega_symmetry(p);
-    valid_symmetry(p, active, out)
+    assert!(valid_symmetry(p, active, out));
+    let r = check_generated_chamber(out);
+    proof {
+        assert(representative(out, expected));
+        unique_representative(out, r, expected);
+    }
+    r[0] == expected[0] && r[1] == expected[1] && r[2] == expected[2]
 }
 
 /// Check the span by adding it back to the start, including zero-length windows.
@@ -290,14 +350,23 @@ fn check_generated_rescale(p: [u64; 2]) -> (ok: bool)
 fn main() {
     assert!(check_cube() == 16777216);
     let mut k = 0u64;
-    while k < 729 * 48
-        invariant k <= 729 * 48,
-        decreases 729 * 48 - k,
+    while k < 729
+        invariant k <= 729,
+        decreases 729 - k,
     {
-        let point = k % 729;
-        let action = k / 729;
-        assert!(check_generated_symmetry([point % 9, point / 9 % 9, point / 81,
-            action % 2, action / 2 % 2, action / 4 % 2, action / 8]));
+        let p = [k % 9, k / 9 % 9, k / 81];
+        let r = check_generated_chamber(p);
+        let again = check_generated_chamber(r);
+        assert!(again[0] == r[0] && again[1] == r[1] && again[2] == r[2]);
+        let mut action = 0u64;
+        while action < 48
+            invariant action <= 48, p[0] <= 8, p[1] <= 8, p[2] <= 8, representative(p, r),
+            decreases 48 - action,
+        {
+            assert!(check_generated_symmetry([p[0], p[1], p[2],
+                action % 2, action / 2 % 2, action / 4 % 2, action / 8], r));
+            action += 1;
+        }
         k += 1;
     }
     let mut i = 0u64;
