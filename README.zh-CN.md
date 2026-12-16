@@ -180,6 +180,19 @@ assert_eq!(omega_window([7, 7, 7]), (true, [0]));
 assert_eq!(omega_window([0, 255, 255]), (true, [255]));
 ```
 
+[try_window](packages/mm4_observer/try_window.omega) 接收相同的三个 8 位时刻，只要求 `first <= tick`。驱动拒绝 `first > tick` 或任一时刻超过 255 的输入。`tick <= last` 时调用 `window`。窗口过期时直接返回 `(false, [0])`，即使终点早于起点也不会执行减法。返回的标志能区分过期窗口和跨度为零的有效窗口。
+
+```rust
+use omega_science::omega_try_window;
+assert_eq!(omega_try_window([3, 5, 8]), (true, [5]));
+assert_eq!(omega_try_window([5, 5, 5]), (true, [0]));
+assert_eq!(omega_try_window([0, 255, 255]), (true, [255]));
+assert_eq!(omega_try_window([3, 5, 4]), (false, [0]));
+assert_eq!(omega_try_window([255, 255, 0]), (false, [0]));
+```
+
+构建将这五组输入交给驱动的 20 号函数。遍历同一个立方体时，还会用[独立的 Verus 公式](src/decision.rs)逐一核对生成的 Rust 函数，覆盖 2,829,056 个有效窗口和 5,592,320 个过期窗口。
+
 [clipped_gap](packages/mm4_observer/clipped_gap.omega) 接受任意两个 128 位无符号数，包括零。输入依次为读数低字、读数高字、基准低字、基准高字。读数不小于基准时返回 true 和精确差值，否则返回 false 和常量零。输出也按低字在前排列。
 
 ```rust

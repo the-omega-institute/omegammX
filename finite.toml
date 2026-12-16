@@ -123,3 +123,9 @@ circuit_sha256 = "fa569efb65e7aee759a05cd0fdec824320b7085a110acfb7862435d3997240
 source = "packages/mm4_observer/window.omega"
 source_sha256 = "1cc9aacf8fa976280830172246ad1367336ae03d0f619a17a34980e6708c8fcb"
 inputs = [3, 5, 8]
+
+[try_window]
+circuit_sha256 = "377e4d4a399eaf2263131f6cb1aaef596b20f48fe5a9bb77d6f305b3e5e01b9f"
+source = "packages/mm4_observer/try_window.omega"
+source_sha256 = "649f164a2eb958670c8a4fdea4ee7f67c32d129539de7038b0102e3e1801e926"
+inputs = [3, 5, 8]
