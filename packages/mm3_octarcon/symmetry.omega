@@ -1,0 +1,21 @@
+module mm3::symmetry;
+
+// A slot v denotes (v - 4)/4. Reflect the input axes before reordering them.
+fn symmetry(p: Reg[3,4], flip: Reg[3,1], order: Nat[3]) -> Reg[3,4]
+    witness(p=[3,5,8],flip=[1,0,1],order=3)
+    requires p[0] <= 8 && p[1] <= 8 && p[2] <= 8 && order <= 5
+    ensures result == select(order <= 0, [select(flip[0] <= 0, p[0], 8 - p[0]),select(flip[1] <= 0, p[1], 8 - p[1]),select(flip[2] <= 0, p[2], 8 - p[2])],
+                      select(order <= 1, [select(flip[0] <= 0, p[0], 8 - p[0]),select(flip[2] <= 0, p[2], 8 - p[2]),select(flip[1] <= 0, p[1], 8 - p[1])],
+                      select(order <= 2, [select(flip[1] <= 0, p[1], 8 - p[1]),select(flip[0] <= 0, p[0], 8 - p[0]),select(flip[2] <= 0, p[2], 8 - p[2])],
+                      select(order <= 3, [select(flip[1] <= 0, p[1], 8 - p[1]),select(flip[2] <= 0, p[2], 8 - p[2]),select(flip[0] <= 0, p[0], 8 - p[0])],
+                      select(order <= 4, [select(flip[2] <= 0, p[2], 8 - p[2]),select(flip[0] <= 0, p[0], 8 - p[0]),select(flip[1] <= 0, p[1], 8 - p[1])], [select(flip[2] <= 0, p[2], 8 - p[2]),select(flip[1] <= 0, p[1], 8 - p[1]),select(flip[0] <= 0, p[0], 8 - p[0])])))))
+{
+    let x = select(flip[0] <= 0, p[0], 8 - p[0]);
+    let y = select(flip[1] <= 0, p[1], 8 - p[1]);
+    let z = select(flip[2] <= 0, p[2], 8 - p[2]);
+    return select(order <= 0, [x,y,z],
+           select(order <= 1, [x,z,y],
+           select(order <= 2, [y,x,z],
+           select(order <= 3, [y,z,x],
+           select(order <= 4, [z,x,y], [z,y,x])))));
+}

@@ -67,20 +67,21 @@ pub fn covered(total: u64, cases: u64, nodes: u64, obligations: u64,
     }
 }
 
-/// A directly routed output word must retain all 64 bits in order.
-pub fn lane(wires: &[u16], first: u16) -> (ok: bool)
-    requires first <= 131,
+/// Match all 64 pins, including high bits that are zero on every valid input.
+pub fn lane(wires: &[u16], first: u16, stride: u16) -> (ok: bool)
     ensures ok == (wires.len() == 64 &&
-        forall|i: int| 0 <= i < 64 ==> wires@[i] == first + i),
+        forall|i: int| 0 <= i < 64 ==> wires@[i] == first + i * stride),
 {
     if wires.len() != 64 { return false; }
     let mut i = 0usize;
     while i < 64
-        invariant i <= 64, wires.len() == 64, first <= 131,
-            forall|j: int| 0 <= j < i ==> wires@[j] == first + j,
+        invariant i <= 64, wires.len() == 64,
+            forall|j: int| 0 <= j < i ==> wires@[j] == first + j * stride,
         decreases 64 - i,
     {
-        if wires[i] != first + i as u16 { return false; }
+        assert(0 <= i * stride <= 63 * 65535) by(nonlinear_arith)
+            requires i < 64, stride <= 65535;
+        if wires[i] as u32 != first as u32 + i as u32 * stride as u32 { return false; }
         i += 1;
     }
     true
@@ -131,6 +132,49 @@ pub fn check_generated_axes(p: [u64; 3]) -> (ok: bool)
     valid_axes(p, forward, inverse) && hit && back &&
         a[0] == p[0] && a[1] == p[1] && a[2] == p[2] &&
         b[0] == p[0] && b[1] == p[1] && b[2] == p[2]
+}
+
+/// Reflected slots are equidistant from the origin (slot 4).
+fn same_or_reflected(v: u64, flip: u64, w: u64) -> (ok: bool)
+    ensures ok == (v <= 8 && flip <= 1 && w == if flip == 0 { v as int } else { 8 - v }),
+        ok ==> w <= 8,
+{
+    v <= 8 && w <= 8 && ((flip == 0 && w == v) || (flip == 1 && v + w == 8))
+}
+
+/// Undo the output permutation before checking the three input reflections.
+pub fn valid_symmetry(p: [u64; 7], active: bool, out: [u64; 3]) -> (ok: bool)
+    ensures ok == (active && p[0] <= 8 && p[1] <= 8 && p[2] <= 8 &&
+        p[3] <= 1 && p[4] <= 1 && p[5] <= 1 && p[6] <= 5 && {
+            let x = if p[3] == 0 { p[0] as int } else { 8 - p[0] };
+            let y = if p[4] == 0 { p[1] as int } else { 8 - p[1] };
+            let z = if p[5] == 0 { p[2] as int } else { 8 - p[2] };
+            (out[0] as int, out[1] as int, out[2] as int) == match p[6] {
+                0 => (x,y,z), 1 => (x,z,y), 2 => (y,x,z),
+                3 => (y,z,x), 4 => (z,x,y), _ => (z,y,x),
+            }
+        }),
+        ok ==> out[0] <= 8 && out[1] <= 8 && out[2] <= 8,
+{
+    let [a, b, c] = out;
+    let [x, y, z] = match p[6] {
+        0 => [a,b,c], 1 => [a,c,b], 2 => [b,a,c],
+        3 => [c,a,b], 4 => [b,c,a], 5 => [c,b,a],
+        _ => return false,
+    };
+    active && same_or_reflected(p[0], p[3], x) &&
+        same_or_reflected(p[1], p[4], y) && same_or_reflected(p[2], p[5], z)
+}
+
+#[cfg(verus_keep_ghost)]
+#[cfg(omega_generated)]
+fn check_generated_symmetry(p: [u64; 7]) -> (ok: bool)
+    requires p[0] <= 8, p[1] <= 8, p[2] <= 8,
+        p[3] <= 1, p[4] <= 1, p[5] <= 1, p[6] <= 5,
+    ensures ok,
+{
+    let (active, out) = generated::omega_symmetry(p);
+    valid_symmetry(p, active, out)
 }
 
 /// Check the span by adding it back to the start, including zero-length windows.
@@ -245,6 +289,17 @@ fn check_generated_rescale(p: [u64; 2]) -> (ok: bool)
 #[cfg(omega_generated)]
 fn main() {
     assert!(check_cube() == 16777216);
+    let mut k = 0u64;
+    while k < 729 * 48
+        invariant k <= 729 * 48,
+        decreases 729 * 48 - k,
+    {
+        let point = k % 729;
+        let action = k / 729;
+        assert!(check_generated_symmetry([point % 9, point / 9 % 9, point / 81,
+            action % 2, action / 2 % 2, action / 4 % 2, action / 8]));
+        k += 1;
+    }
     let mut i = 0u64;
     while i < 128 * 127
         invariant i <= 128 * 127,

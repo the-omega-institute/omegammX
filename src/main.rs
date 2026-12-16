@@ -184,7 +184,7 @@ fn compiler(work: &Path, lock: &Lock) -> Result<Compiler> {
     Ok(compiler)
 }
 
-// verus-boundary 9d421861829c106a40dc8d6fe485921d44077c6e355e565b33ea5be171aa7a0f Run the compiler, verified axis, window and fraction traversals, mediant probes and Cargo and publish artifacts
+// verus-boundary da62958f7a82d78931110c21513742e3983fb23e45bd9d8794e2fe41946931e6 Run the compiler, verified axis, symmetry, window and fraction traversals, mediant probes and Cargo and publish artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Result<()> {
     let packages = lock
         .packages
@@ -225,6 +225,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Resul
     run(&mut Command::new(checks))?;
     println!("Verified both axis formulas and round trips on all 16777216 native points");
     println!("Verified all three coordinate projections on all 16777216 native points");
+    println!("Verified all 48 native symmetries on all 729 quarter-grid points");
     println!("Verified the native window span on every ordered 8-bit triple");
     println!("Verified native try_window on every 8-bit triple with first <= tick");
     println!(
@@ -366,6 +367,7 @@ pub fn finish_driver<T>(
 }
 
 const AXES: [u64; 3] = [1, 2, 3];
+const SYMMETRY: [u64; 7] = [3, 5, 8, 1, 0, 1, 3];
 const PAIRS: [[u8; 4]; 4] = [
     [1, 3, 1, 2],
     [0, 1, 127, 127],
@@ -417,7 +419,7 @@ pub fn check_gap_circuit(circuit: &[u8], report: &[u8], cases: &[[u64; 4]]) -> R
     Ok(())
 }
 
-// verus-boundary 7564f38dac5f223bea6693870560ebe5f7833307576425f25c381986a5440635 Stream native observations and driver requests to files and publish after both successful exits
+// verus-boundary 4bbc3048705ee191a97f330faa41a0892d67b3a0f2fa56b217c16c9dab4623e7 Stream native observations and driver requests to files and publish after both successful exits
 fn write_tables(
     work: &Path,
     names: &[String],
@@ -480,6 +482,12 @@ fn write_tables(
         for axis in 0..3 {
             writeln!(stream, "{coordinate} {x} {y} {z} {axis}")?;
         }
+        let symmetry = names
+            .iter()
+            .position(|n| n == "symmetry")
+            .ok_or("missing symmetry")?;
+        let [x, y, z, fx, fy, fz, order] = SYMMETRY;
+        writeln!(stream, "{symmetry} {x} {y} {z} {fx} {fy} {fz} {order}")?;
         for [a, b, c, d] in PAIRS {
             writeln!(stream, "{mediant} {a} {b} {c} {d}")?;
             writeln!(stream, "{mediant} {c} {d} {a} {b}")?;
@@ -540,7 +548,7 @@ fn write_tables(
     Ok(())
 }
 
-// verus-boundary 3e1201a813c58aef58fd6439754d6e40d2239af88dd8079864319d89da653339 Decode exactly the requested table rows and stream validated rat_step bytes
+// verus-boundary 22427f68db7c4818341b11ef4b7aabdfb4804a9de5a36d936d3c01c7e1e48659 Decode exactly the requested table rows and stream validated rat_step bytes
 pub fn read_tables(
     trace: &trace::Trace,
     states: usize,
@@ -559,6 +567,10 @@ pub fn read_tables(
         if !decision::valid_coordinate(AXES, axis, active, value) {
             return Err(format!("invalid native coordinate for axis {axis}").into());
         }
+    }
+    let (active, result) = trace::reply(&mut output, &mut line)?;
+    if !decision::valid_symmetry(SYMMETRY, active, result) {
+        return Err("invalid native symmetry".into());
     }
     for [a, b, c, d] in PAIRS {
         let (ab, [p, q]) = trace::reply(&mut output, &mut line)?;
@@ -617,7 +629,7 @@ pub fn read_tables(
     Ok((sum, clock))
 }
 
-// verus-boundary 4a655c70e3fa71c5a6460437b8829732c27d8250cd68936a3ba1fab860584597 Decode compiler JSON in driver order and select coverage and expected output wires by function name
+// verus-boundary 76e60e4fbf05849d69dad2ecf9175f708139e7b8953692dc25988374e3331e8d Decode compiler JSON in driver order and select coverage and expected output wires by function name
 pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Result<()> {
     let report: Report = serde_json::from_slice(bytes)?;
     let mut names: BTreeSet<_> = expected.iter().collect();
@@ -629,13 +641,15 @@ pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Re
             return Err(format!("unexpected driver index {id} for {}", row.name).into());
         }
         let axes = match row.name.as_str() {
-            "cycle_axes" => Some(([67, 131, 3], 0)),
-            "uncycle_axes" => Some(([131, 3, 67], 3)),
+            "cycle_axes" => Some((192, [67, 131, 3], 1, Some(0))),
+            "uncycle_axes" => Some((192, [131, 3, 67], 1, Some(3))),
+            // The pinned symmetry circuit ends each bit with a five-gate select.
+            "symmetry" => Some((448, [8824, 9144, 9464], 5, None)),
             _ => None,
         };
-        if let Some((starts, _)) = axes
+        if let Some((input_bits, starts, stride, _)) = axes
             && !row.finite.is_some_and(|out| {
-                out.input_bits == 192
+                out.input_bits == input_bits
                     && out.active == 2
                     && out.fallback.is_empty()
                     && out.result.len() == 3
@@ -643,10 +657,10 @@ pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Re
                         .result
                         .iter()
                         .zip(starts)
-                        .all(|(w, first)| decision::lane(w, first))
+                        .all(|(w, first)| decision::lane(w, first, stride))
             })
         {
-            return Err("invalid axis cycle wiring".into());
+            return Err(format!("invalid axis wiring for {}", row.name).into());
         }
         if !names.remove(&row.name)
             || !decision::covered(
@@ -657,7 +671,7 @@ pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Re
                 guarded.contains(&row.name),
                 row.active,
                 row.fallback,
-                axes.map(|(_, required)| required),
+                axes.and_then(|(_, _, _, routed)| routed),
             )
         {
             return Err(format!("invalid differential coverage for {}", row.name).into());

@@ -141,3 +141,9 @@ circuit_sha256 = "076b6ec2bd91f6397aa23389f95369d12a928751125cb4905b21207619c2e5
 source = "packages/mm3_octarcon/coordinate.omega"
 source_sha256 = "d2b970985587f09799fa6c66a77a02f77ec61b99803e42a4230485b8403bcd6a"
 inputs = [3, 5, 8, 1]
+
+[symmetry]
+circuit_sha256 = "3af78523521e14c1987c8e01f7b47d2a3e5d4ee578370ce776bdb48f5abd5e4e"
+source = "packages/mm3_octarcon/symmetry.omega"
+source_sha256 = "01e379bf8a72dae34aa92d270bab415513513488ca9717fcd0fef0c10dcd028f"
+inputs = [3, 5, 8, 1, 0, 1, 3]
