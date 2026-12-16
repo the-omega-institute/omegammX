@@ -139,6 +139,17 @@ assert_eq!(omega_uncycle_axes([2, 3, 1]), (true, [1, 2, 3]));
 assert_eq!(omega_cycle_axes([3, 1, 2]), (true, [1, 2, 3]));
 ```
 
+[coordinate](packages/mm3_octarcon/coordinate.omega) 用 `p[axis]` 读取八位三轴点的一个分量。驱动的 22 号函数按 `[x, y, z, axis]` 接收输入，轴号 0、1、2 依次选取 X、Y、Z。轴号超过 2 或任一坐标超过 255 时，驱动拒绝输入，即使越界的是未选中的坐标。
+
+```rust
+use omega_science::omega_coordinate;
+assert_eq!(omega_coordinate([3, 5, 8, 0]), (true, [3]));
+assert_eq!(omega_coordinate([3, 5, 8, 1]), (true, [5]));
+assert_eq!(omega_coordinate([3, 5, 8, 2]), (true, [8]));
+```
+
+构建复用上述 256³ 个点的遍历，在每一点调用生成函数读取三个轴。[Verus 公式](src/decision.rs)逐一核对返回标志和对应的 X、Y、Z 分量。
+
 [格点平移](packages/mm3_octarcon/translation.omega) 用多个 64 位字表示一个坐标，最低有效字在前。先给出起点的所有字，再给出位移的所有字。见证中每个字占八个小端字节。`Nat` 内的进位和借位会跨字传递，`Reg` 各槽仍然独立。
 
 `translate` 将两个小于 2^127 的自然数相加，结果最大为 2^128 − 2。`retreat` 要求起点至少为 2^192，位移小于 2^192，所以后移后的坐标始终为正。即使某些其他输入对也能算出有效结果，接口只接受上述范围。

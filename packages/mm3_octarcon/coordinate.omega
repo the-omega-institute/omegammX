@@ -1,0 +1,9 @@
+module mm3::projection;
+
+fn coordinate(p: Reg[3,8], axis: Nat[8]) -> Nat[8]
+    witness(p=[3,5,8],axis=1)
+    requires axis <= 2
+    ensures result == p[axis]
+{
+    return p[axis];
+}

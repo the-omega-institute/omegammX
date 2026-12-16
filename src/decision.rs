@@ -99,12 +99,31 @@ pub fn valid_axes(p: [u64; 3], forward: (bool, [u64; 3]), inverse: (bool, [u64; 
         a == y && b == z && c == x && d == z && e == x && f == y
 }
 
+/// All three lanes must fit even when only one is selected.
+pub fn valid_coordinate(p: [u64; 3], axis: u64, active: bool, value: u64) -> (ok: bool)
+    ensures ok == (active && p[0] <= 255 && p[1] <= 255 && p[2] <= 255 &&
+        axis <= 2 && value == p[axis as int]),
+{
+    let [x, y, z] = p;
+    active && x <= 255 && y <= 255 && z <= 255 &&
+        ((axis == 0 && value == x) || (axis == 1 && value == y) || (axis == 2 && value == z))
+}
+
 #[cfg(verus_keep_ghost)]
 #[cfg(omega_generated)]
 pub fn check_generated_axes(p: [u64; 3]) -> (ok: bool)
     requires p[0] <= 255, p[1] <= 255, p[2] <= 255,
     ensures ok,
 {
+    let mut axis = 0u64;
+    while axis < 3
+        invariant axis <= 3, p[0] <= 255, p[1] <= 255, p[2] <= 255,
+        decreases 3 - axis,
+    {
+        let (active, [value]) = generated::omega_coordinate([p[0], p[1], p[2], axis]);
+        assert!(valid_coordinate(p, axis, active, value));
+        axis += 1;
+    }
     let forward = generated::omega_cycle_axes(p);
     let inverse = generated::omega_uncycle_axes(p);
     let (hit, a) = generated::omega_uncycle_axes(forward.1);
