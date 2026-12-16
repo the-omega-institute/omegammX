@@ -707,6 +707,330 @@
     "signature": "theorem spend_witness: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
     "uses": []
   },
+  "symmetry_sound": {
+    "signature": "theorem symmetry_sound: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace1": {
+    "signature": "theorem symmetry_trace1: $ claim ( b1 ( b1 ( b0 ( b0 n0 ) ) ) ) $ > $ claim ( s010 dead ( s001 dead ( s011 dead ( s101 n0 dead ) ) ) ) $;",
+    "uses": []
+  },
+  "symmetry_trace10": {
+    "signature": "theorem symmetry_trace10: $ claim ( b0 ( b0 ( b1 n0 ) ) ) $ > $ claim ( s110 ( s110 ( s100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace11": {
+    "signature": "theorem symmetry_trace11: $ claim ( b1 ( b0 ( b1 ( b0 n0 ) ) ) ) $ > $ claim ( s010 dead ( s011 dead ( s001 dead ( s101 n0 dead ) ) ) ) $;",
+    "uses": []
+  },
+  "symmetry_trace12": {
+    "signature": "theorem symmetry_trace12: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "symmetry_trace13": {
+    "signature": "theorem symmetry_trace13: $ claim ( b1 ( b0 ( b1 n0 ) ) ) $ > $ claim ( a100 ( a000 ( a100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace14": {
+    "signature": "theorem symmetry_trace14: $ claim ( b1 ( b1 ( b0 ( b0 n0 ) ) ) ) $ > $ claim ( s010 dead ( s001 dead ( s011 dead ( s101 n0 dead ) ) ) ) $;",
+    "uses": []
+  },
+  "symmetry_trace15": {
+    "signature": "theorem symmetry_trace15: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "symmetry_trace16": {
+    "signature": "theorem symmetry_trace16: $ claim ( b1 ( b0 ( b1 n0 ) ) ) $ > $ claim ( a100 ( a000 ( a100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace17": {
+    "signature": "theorem symmetry_trace17: $ claim ( b0 ( b0 ( b0 ( b0 n0 ) ) ) ) $ > $ claim ( s000 ( s000 ( s000 ( s110 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace18": {
+    "signature": "theorem symmetry_trace18: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "symmetry_trace19": {
+    "signature": "theorem symmetry_trace19: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "symmetry_trace2": {
+    "signature": "theorem symmetry_trace2: $ claim ( b0 ( b0 ( b0 ( b0 n0 ) ) ) ) $ > $ claim ( s000 ( s000 ( s000 ( s110 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace20": {
+    "signature": "theorem symmetry_trace20: $ claim ( b1 ( b0 ( b0 n0 ) ) ) $ > $ claim ( s010 dead ( s011 dead ( s101 n0 dead ) ) ) $;",
+    "uses": []
+  },
+  "symmetry_trace21": {
+    "signature": "theorem symmetry_trace21: $ claim ( b1 n0 ) $ > $ claim ( a100 n0 dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace22": {
+    "signature": "theorem symmetry_trace22: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace23": {
+    "signature": "theorem symmetry_trace23: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "symmetry_trace24": {
+    "signature": "theorem symmetry_trace24: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace25": {
+    "signature": "theorem symmetry_trace25: $ claim ( b1 ( b0 ( b1 n0 ) ) ) $ > $ claim ( a100 ( a000 ( a100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace26": {
+    "signature": "theorem symmetry_trace26: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace27": {
+    "signature": "theorem symmetry_trace27: $ claim ( b1 ( b0 ( b1 n0 ) ) ) $ > $ claim ( a100 ( a000 ( a100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace28": {
+    "signature": "theorem symmetry_trace28: $ claim ( b0 ( b0 n0 ) ) $ > $ claim ( s110 ( s110 n0 dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace29": {
+    "signature": "theorem symmetry_trace29: $ claim ( b1 n0 ) $ > $ claim ( a100 n0 dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace3": {
+    "signature": "theorem symmetry_trace3: $ claim ( b0 ( b1 ( b0 n0 ) ) ) $ > $ claim ( s110 ( s010 dead ( s101 n0 dead ) ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace30": {
+    "signature": "theorem symmetry_trace30: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace31": {
+    "signature": "theorem symmetry_trace31: $ claim ( b1 ( b0 ( b1 n0 ) ) ) $ > $ claim ( a100 ( a000 ( a100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace32": {
+    "signature": "theorem symmetry_trace32: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace33": {
+    "signature": "theorem symmetry_trace33: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "symmetry_trace34": {
+    "signature": "theorem symmetry_trace34: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace35": {
+    "signature": "theorem symmetry_trace35: $ claim ( b1 ( b0 ( b1 n0 ) ) ) $ > $ claim ( a100 ( a000 ( a100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace36": {
+    "signature": "theorem symmetry_trace36: $ claim ( b1 ( b1 deficit ) ) $ > $ claim ( s010 dead ( s111 dead deficit ) ) $;",
+    "uses": []
+  },
+  "symmetry_trace37": {
+    "signature": "theorem symmetry_trace37: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "symmetry_trace38": {
+    "signature": "theorem symmetry_trace38: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "symmetry_trace39": {
+    "signature": "theorem symmetry_trace39: $ claim ( b1 ( b0 ( b1 n0 ) ) ) $ > $ claim ( a100 ( a000 ( a100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace4": {
+    "signature": "theorem symmetry_trace4: $ claim ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace40": {
+    "signature": "theorem symmetry_trace40: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "symmetry_trace41": {
+    "signature": "theorem symmetry_trace41: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "symmetry_trace42": {
+    "signature": "theorem symmetry_trace42: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "symmetry_trace43": {
+    "signature": "theorem symmetry_trace43: $ claim ( b1 ( b0 ( b1 n0 ) ) ) $ > $ claim ( a100 ( a000 ( a100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace44": {
+    "signature": "theorem symmetry_trace44: $ claim ( b0 ( b1 deficit ) ) $ > $ claim ( s110 ( s010 dead deficit ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace45": {
+    "signature": "theorem symmetry_trace45: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "symmetry_trace46": {
+    "signature": "theorem symmetry_trace46: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "symmetry_trace47": {
+    "signature": "theorem symmetry_trace47: $ claim ( b1 ( b0 ( b1 n0 ) ) ) $ > $ claim ( a100 ( a000 ( a100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace48": {
+    "signature": "theorem symmetry_trace48: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "symmetry_trace49": {
+    "signature": "theorem symmetry_trace49: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "symmetry_trace5": {
+    "signature": "theorem symmetry_trace5: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace50": {
+    "signature": "theorem symmetry_trace50: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "symmetry_trace51": {
+    "signature": "theorem symmetry_trace51: $ claim ( b1 ( b0 ( b1 n0 ) ) ) $ > $ claim ( a100 ( a000 ( a100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace52": {
+    "signature": "theorem symmetry_trace52: $ claim ( b1 ( b0 deficit ) ) $ > $ claim ( s010 dead ( s011 dead deficit ) ) $;",
+    "uses": []
+  },
+  "symmetry_trace53": {
+    "signature": "theorem symmetry_trace53: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "symmetry_trace54": {
+    "signature": "theorem symmetry_trace54: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "symmetry_trace55": {
+    "signature": "theorem symmetry_trace55: $ claim ( b1 ( b0 ( b1 n0 ) ) ) $ > $ claim ( a100 ( a000 ( a100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace56": {
+    "signature": "theorem symmetry_trace56: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "symmetry_trace57": {
+    "signature": "theorem symmetry_trace57: $ claim n0 $ > $ claim n0 $;",
+    "uses": []
+  },
+  "symmetry_trace58": {
+    "signature": "theorem symmetry_trace58: $ claim ( b1 deficit ) $ > $ claim ( s010 dead deficit ) $;",
+    "uses": []
+  },
+  "symmetry_trace59": {
+    "signature": "theorem symmetry_trace59: $ claim ( b1 ( b0 ( b1 n0 ) ) ) $ > $ claim ( a100 ( a000 ( a100 n0 dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace6": {
+    "signature": "theorem symmetry_trace6: $ claim ( b1 ( b1 ( b1 ( b0 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s110 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace60": {
+    "signature": "theorem symmetry_trace60: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace61": {
+    "signature": "theorem symmetry_trace61: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace62": {
+    "signature": "theorem symmetry_trace62: $ claim ( b0 ( b0 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s110 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace63": {
+    "signature": "theorem symmetry_trace63: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace64": {
+    "signature": "theorem symmetry_trace64: $ claim ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace65": {
+    "signature": "theorem symmetry_trace65: $ claim ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace66": {
+    "signature": "theorem symmetry_trace66: $ claim ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace67": {
+    "signature": "theorem symmetry_trace67: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace68": {
+    "signature": "theorem symmetry_trace68: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace69": {
+    "signature": "theorem symmetry_trace69: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace7": {
+    "signature": "theorem symmetry_trace7: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace70": {
+    "signature": "theorem symmetry_trace70: $ claim ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace71": {
+    "signature": "theorem symmetry_trace71: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace72": {
+    "signature": "theorem symmetry_trace72: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace73": {
+    "signature": "theorem symmetry_trace73: $ claim ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace74": {
+    "signature": "theorem symmetry_trace74: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace75": {
+    "signature": "theorem symmetry_trace75: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace76": {
+    "signature": "theorem symmetry_trace76: $ claim ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace77": {
+    "signature": "theorem symmetry_trace77: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace78": {
+    "signature": "theorem symmetry_trace78: $ claim ( b0 ( b1 ( b0 ( b1 n0 ) ) ) ) $ > $ claim ( s110 ( s100 ( s110 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace79": {
+    "signature": "theorem symmetry_trace79: $ claim ( b1 ( b1 ( b1 ( b1 n0 ) ) ) ) $ > $ claim ( s100 ( s100 ( s100 ( s100 n0 dead ) dead ) dead ) dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace8": {
+    "signature": "theorem symmetry_trace8: $ claim ( b1 n0 ) $ > $ claim ( s100 n0 dead ) $;",
+    "uses": []
+  },
+  "symmetry_trace9": {
+    "signature": "theorem symmetry_trace9: $ claim ( b0 n0 ) $ > $ claim ( s110 n0 dead ) $;",
+    "uses": []
+  },
+  "symmetry_witness": {
+    "signature": "theorem symmetry_witness: $ claim ( b1 ( b0 ( b1 ( b0 n0 ) ) ) ) $ > $ claim ( s010 dead ( s011 dead ( s001 dead ( s101 n0 dead ) ) ) ) $;",
+    "uses": []
+  },
   "transfer_sound": {
     "signature": "theorem transfer_sound: $ claim ( b1 n0 ) $ > $ claim ( a010 n0 dead ) $;",
     "uses": []

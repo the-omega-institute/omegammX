@@ -150,6 +150,18 @@ assert_eq!(omega_coordinate([3, 5, 8, 2]), (true, [8]));
 
 构建复用上述 256³ 个点的遍历，在每一点调用生成函数读取三个轴。[Verus 公式](src/decision.rs)逐一核对返回标志和对应的 X、Y、Z 分量。
 
+[三轴对称变换](packages/mm3_octarcon/symmetry.omega) 作用于步长 1/4 的 729 个格点。每个槽 `v` 取 0 至 8，表示 `(v - 4)/4`。驱动 23 号函数按 `[x, y, z, fx, fy, fz, order]` 接收输入。反射位为 1 时，将对应的**输入轴**槽值替换为 `8 - v`，为 0 时保持原值。再按编号 0 至 5 分别以 `xyz`、`xzy`、`yxz`、`yzx`、`zxy`、`zyx` 的顺序取出反射后的分量。坐标、反射位或编号越界时驱动拒绝输入。
+
+```rust
+use omega_science::omega_symmetry;
+// 反射 X、Z 得到 [5, 5, 0]，再按 Y、Z、X 取值。
+assert_eq!(omega_symmetry([3, 5, 8, 1, 0, 1, 3]), (true, [5, 0, 5]));
+```
+
+构建核对锁定电路的 448 个输入位、编号为 2 的命中线、空回退线表和三组 64 位输出线。三组输出的起始线号分别为 8824、9144、9464，相邻位的线号相差 5。
+
+有限证书覆盖单次变换。构建用生成库遍历全部 34,992 组格点与动作，[Verus 公式](src/decision.rs)先还原排列，再核对每对反射前后的槽值之和为 8。[Rust 测试](tests/court.rs)用带符号的基向量像对照同一公式，在每个点上验证全部 2,304 个复合，核对每个动作的双侧逆，以及每对邻点变换后仍恰好相距一步（1/4）。
+
 [格点平移](packages/mm3_octarcon/translation.omega) 用多个 64 位字表示一个坐标，最低有效字在前。先给出起点的所有字，再给出位移的所有字。见证中每个字占八个小端字节。`Nat` 内的进位和借位会跨字传递，`Reg` 各槽仍然独立。
 
 `translate` 将两个小于 2^127 的自然数相加，结果最大为 2^128 − 2。`retreat` 要求起点至少为 2^192，位移小于 2^192，所以后移后的坐标始终为正。即使某些其他输入对也能算出有效结果，接口只接受上述范围。
@@ -172,7 +184,7 @@ assert_eq!(omega_reflect_b16([3, 256]), (true, [253]));
 
 电路核验单次反射。用原生库检查两次反射时，保持跨度不变，将前一次的输出坐标作为下一次的输入坐标。反射应交换端点，跨度为零时唯一的格点保持不变。
 
-有理格点分母取 4，±1、±2、±3 表示三个轴的六个单位方向。[三段单位路径](packages/mm3_octarcon/arc.omega) 的图距离长度为 3/4。测试枚举 48 个带符号的坐标变换和 2,304 个复合结果。镜像沿用 OmegaMath 的 [swapXY](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Geometry/OctantEdgeSum.lean)。
+有理格点分母取 4，±1、±2、±3 表示三个轴的六个单位方向。[三段单位路径](packages/mm3_octarcon/arc.omega) 的图距离长度为 3/4。镜像沿用 OmegaMath 的 [swapXY](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Geometry/OctantEdgeSum.lean)。
 
 有限观测采用 [archiveSynchronizedEdge、row 和 paths](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Computability/ArchiveClockSignedTables.lean) 的一个实例。样例将 X、Y、Z 轴成本分别取为 3、1、2，单位边读数相同才允许同步。XYZ 和 YXZ 的[成本差](packages/mm4_observer/clock.omega)为 +2、-2、0。计入每个顶点的空路径后，视域 3 的四行区间为 [0,2]、[-2,0]、[0,0]、[0,0]，视域 4 再次计算保持不变。历史验收将十四条具体运算转换与样例绑定，枚举、行递推和条件转换各自提供不同证据。
 

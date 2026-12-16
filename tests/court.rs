@@ -1286,6 +1286,7 @@ fn driver_output_requires_every_table_row_and_eof() {
     let mut data = "true [1]\ntrue [1]\n".to_owned();
     data.push_str("true [2, 3, 1]\ntrue [3, 1, 2]\n");
     data.push_str("true [1]\ntrue [2]\ntrue [3]\n");
+    data.push_str("true [5, 0, 5]\n");
     for (pair, left, right) in [
         ([2, 5], [1, 3, 2, 5], [2, 5, 1, 2]),
         ([127, 128], [0, 1, 127, 128], [127, 128, 127, 127]),
@@ -1317,6 +1318,8 @@ fn driver_output_requires_every_table_row_and_eof() {
     reject(&data.replacen("true [3, 1, 2]", "true [2, 3, 1]", 1));
     reject(&data.replacen("true [2]\ntrue [3]", "true [3]\ntrue [2]", 1));
     reject(&data.replacen("true [2]", "false [2]", 1));
+    reject(&data.replacen("true [5, 0, 5]", "false [5, 0, 5]", 1));
+    reject(&data.replacen("[5, 0, 5]", "[0, 5, 5]", 1));
     reject(&data.replacen("true [2, 5]", "false [2, 5]", 1));
     reject(&data.replacen("true [1, 3, 2, 5]", "false [1, 3, 2, 5]", 1));
     reject(&data.replacen("[1, 3, 2, 5]", "[2, 5, 1, 2]", 1));
@@ -1422,21 +1425,48 @@ fn every_pair_replays_the_euclidean_algorithm() {
 
 #[test]
 fn signed_actions_preserve_neighbor_arcs_and_are_closed() {
-    use court::decision::{arc, bounds, read_axis};
-    let mut actions = std::collections::BTreeSet::new();
-    for [a, b, c] in [
+    use court::decision::{arc, bounds, read_axis, valid_symmetry};
+    // Images of X, Y, Z in output space, in driver order.
+    let mut actions = std::collections::BTreeMap::new();
+    for (order, [a, b, c]) in [
         [1, 2, 3],
         [1, 3, 2],
         [2, 1, 3],
-        [2, 3, 1],
         [3, 1, 2],
+        [2, 3, 1],
         [3, 2, 1],
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         for sx in [-1, 1] {
             for sy in [-1, 1] {
                 for sz in [-1, 1] {
-                    let action = [a * sx, b * sy, c * sz];
-                    assert!(actions.insert(action));
+                    let action: [i8; 3] = [a * sx, b * sy, c * sz];
+                    let [u, v, w] = action.map(|d| u64::from(d < 0));
+                    let image = |[x, y, z]: [u64; 3]| {
+                        let mut out = [4; 3];
+                        for (d, value) in action.into_iter().zip([x, y, z]) {
+                            out[d.unsigned_abs() as usize - 1] =
+                                if d < 0 { 8 - value } else { value };
+                        }
+                        assert!(valid_symmetry([x, y, z, u, v, w, order as u64], true, out));
+                        out
+                    };
+                    let points: Vec<_> = (0..729)
+                        .map(|i| image([i % 9, i / 9 % 9, i / 81]))
+                        .collect();
+                    for (i, point) in points.iter().enumerate() {
+                        for step in [1, 9, 81] {
+                            if i / step % 9 < 8 {
+                                let next = points[i + step];
+                                let distance: u64 =
+                                    (0..3).map(|j| point[j].abs_diff(next[j])).sum();
+                                assert_eq!(distance, 1);
+                            }
+                        }
+                    }
+                    assert!(actions.insert(action, points).is_none());
                     assert_eq!(arc(action, 4), Some((3, 4)));
                     for v in action {
                         assert_eq!(read_axis(v).unwrap().0, 1);
@@ -1447,17 +1477,48 @@ fn signed_actions_preserve_neighbor_arcs_and_are_closed() {
         }
     }
     assert_eq!(actions.len(), 48);
-    for a in &actions {
-        for b in &actions {
-            let composed = b.map(|v| v.signum() * a[v.unsigned_abs() as usize - 1]);
-            assert!(actions.contains(&composed));
+    let compose = |a: [i8; 3], b: [i8; 3]| a.map(|v| v.signum() * b[v.unsigned_abs() as usize - 1]);
+    for (&a, first) in &actions {
+        let mut inverses = 0;
+        for (&b, second) in &actions {
+            let product = compose(a, b);
+            let combined = &actions[&product];
+            for (i, &[x, y, z]) in first.iter().enumerate() {
+                assert_eq!(second[(x + 9 * y + 81 * z) as usize], combined[i]);
+            }
+            if product == [1, 2, 3] {
+                assert_eq!(compose(b, a), [1, 2, 3]);
+                inverses += 1;
+            }
         }
+        assert_eq!(inverses, 1);
     }
     for bad in [[0, 1, 2], [-1, 1, 2], [1, 2, 4], [i8::MIN, 1, 2]] {
         assert_eq!(arc(bad, 4), None);
         assert_eq!(bounds(bad, 3), None);
     }
     assert_eq!(arc([1, 2, 3], 0), None);
+}
+
+#[test]
+fn symmetry_rejects_invalid_inputs_and_wrong_images() {
+    use court::decision::valid_symmetry;
+    let p = [3, 5, 8, 1, 0, 1, 3];
+    let out = [5, 0, 5];
+    assert!(valid_symmetry(p, true, out));
+    assert!(!valid_symmetry(p, false, out));
+    for lane in 0..3 {
+        let mut wrong = out;
+        wrong[lane] ^= 1;
+        assert!(!valid_symmetry(p, true, wrong));
+    }
+    for (i, limit) in [9, 9, 9, 2, 2, 2, 6].into_iter().enumerate() {
+        for bad in [limit, u64::MAX] {
+            let mut input = [4, 4, 4, 0, 0, 0, 0];
+            input[i] = bad;
+            assert!(!valid_symmetry(input, true, [4; 3]));
+        }
+    }
 }
 
 #[test]
@@ -1549,4 +1610,46 @@ fn mapped_outputs_keep_lane_order_and_exclude_site_records() {
     }
     row["result"].as_array_mut().unwrap().reverse();
     assert!(check(&plan, &row).is_err());
+}
+
+#[test]
+fn symmetry_report_binds_all_three_outputs_to_the_pinned_circuit() {
+    let wires: Vec<u16> = (8824..=9779).step_by(5).collect();
+    let row = json!({
+        "name": "symmetry", "nodes": 26, "obligations": 47,
+        "active": 5000, "fallback": 0, "cases": 5000,
+        "finite": {"active": 2, "input_bits": 448, "fallback": [],
+                   "result": wires.chunks_exact(64).collect::<Vec<_>>()}
+    });
+    let check = |entry| {
+        let report = json!({"functions":[entry], "diff_test":5000});
+        check_report(
+            &serde_json::to_vec(&report).unwrap(),
+            &["symmetry".into()],
+            &[],
+        )
+    };
+    check(row.clone()).unwrap();
+    let mut swapped = row.clone();
+    swapped["finite"]["result"]
+        .as_array_mut()
+        .unwrap()
+        .swap(0, 1);
+    assert!(check(swapped).is_err());
+    for i in 0..192 {
+        let mut bad = row.clone();
+        bad["finite"]["result"][i / 64][i % 64] = json!(wires[i] - 1);
+        assert!(check(bad).is_err(), "output bit {i}");
+    }
+    for (key, value) in [
+        ("/finite/input_bits", json!(447)),
+        ("/finite/active", json!(1)),
+        ("/finite/fallback", json!([[1]])),
+        ("/finite", json!(null)),
+        ("/nodes", json!(0)),
+    ] {
+        let mut changed = row.clone();
+        *changed.pointer_mut(key).unwrap() = value;
+        assert!(check(changed).is_err(), "{key}");
+    }
 }

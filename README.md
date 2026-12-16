@@ -334,6 +334,32 @@ During the same 256³ traversal, the build calls the generated function
 for all three axes at each point. The [Verus check](src/decision.rs)
 compares each flag and value with the corresponding X, Y or Z component.
 
+[Symmetry](packages/mm3_octarcon/symmetry.omega) acts on the 729 points
+of the quarter grid. Slot `v` ranges from 0 to 8 and represents
+`(v - 4)/4`. Driver function 23 takes `[x, y, z, fx, fy, fz, order]`.
+A flip bit of 1 replaces its **input** slot with `8 - v`. A zero leaves it
+unchanged. Orders 0 through 5 then read the reflected slots in the order
+`xyz`, `xzy`, `yxz`, `yzx`, `zxy`, `zyx`. The driver rejects any other
+slot, flip bit or order.
+
+```rust
+use omega_science::omega_symmetry;
+// Reflect X and Z to get [5, 5, 0], then read Y, Z, X.
+assert_eq!(omega_symmetry([3, 5, 8, 1, 0, 1, 3]), (true, [5, 0, 5]));
+```
+
+For this pinned circuit the build checks 448 input bits, active wire 2,
+no fallback wires and three 64-bit outputs starting at wires 8824, 9144
+and 9464, with a stride of 5 between successive bits.
+
+The finite certificate covers one application. The build runs the
+generated library on all 34,992 point and action pairs. The
+[Verus check](src/decision.rs) undoes the permutation and checks that
+each reflected pair sums to 8. The [Rust tests](tests/court.rs) compare
+the same check with signed basis images, verify all 2,304 compositions
+on every point, find each two-sided inverse and check that every
+neighboring pair stays one step (1/4) apart.
+
 [Lattice translation](packages/mm3_octarcon/translation.omega) uses
 multiple 64-bit words for one coordinate. List the least significant
 word first and put all words of the starting point before the offset.
@@ -374,8 +400,7 @@ span. The endpoints must swap, including the single point at span zero.
 
 The signed axis codes ±1, ±2 and ±3 denote the six unit directions of the
 rational grid with denominator 4. [Three unit edges](packages/mm3_octarcon/arc.omega)
-have length 3/4. The tests enumerate 48 signed permutations and all 2,304
-compositions. The mirror uses OmegaMath's [swapXY](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Geometry/OctantEdgeSum.lean).
+have length 3/4. The mirror uses OmegaMath's [swapXY](https://github.com/the-omega-institute/omegamath/blob/2fa25f5ccbfbe3297bab86362421975c0f83e365/src/OmegaMath/Geometry/OctantEdgeSum.lean).
 This example uses the nearest-neighbor graph metric.
 
 The observer implements one finite instance of
