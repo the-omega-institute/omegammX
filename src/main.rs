@@ -184,7 +184,7 @@ fn compiler(work: &Path, lock: &Lock) -> Result<Compiler> {
     Ok(compiler)
 }
 
-// verus-boundary 357d9db47b3cc9724a9f30aee859b84e92757e396661cedb4066ec9795072a19 Run the compiler, verified axis, window and fraction traversals, mediant probes and Cargo and publish artifacts
+// verus-boundary 60ac066220e7fcfe2e8c25d02d504856bca2a784674a8f6c351bc7288d8fdcf8 Run the compiler, verified axis, window and fraction traversals, mediant probes and Cargo and publish artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Result<()> {
     let packages = lock
         .packages
@@ -225,6 +225,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Resul
     run(&mut Command::new(checks))?;
     println!("Verified both axis formulas and round trips on all 16777216 native points");
     println!("Verified the native window span on every ordered 8-bit triple");
+    println!("Verified native try_window on every 8-bit triple with first <= tick");
     println!("Verified both rescale outputs on all 16256 native fractions");
     let driver = fs::read_to_string(out.join("driver.rs"))?;
     fs::write(
@@ -368,6 +369,9 @@ const PAIRS: [[u8; 4]; 4] = [
     [2, 127, 3, 127],
 ];
 
+const TRY_WINDOW_CASES: [[u64; 3]; 5] =
+    [[3, 5, 8], [5; 3], [0, 255, 255], [3, 5, 4], [255, 255, 0]];
+
 const GAP_CASES: [[u64; 4]; 9] = [
     [1, 0, 2, 0],
     [0; 4],
@@ -401,7 +405,7 @@ pub fn check_gap_circuit(circuit: &[u8], report: &[u8], cases: &[[u64; 4]]) -> R
     Ok(())
 }
 
-// verus-boundary 01545cf7fbd0b4db7dbd016a59ccdc86757375e95fd546bf2dcc8bca2e2374a6 Stream native observations and driver requests to files and publish after both successful exits
+// verus-boundary b8583d293f288b4558c46b5566445752608b750ff869ecb0c038d889a14c2da2 Stream native observations and driver requests to files and publish after both successful exits
 fn write_tables(
     work: &Path,
     names: &[String],
@@ -433,6 +437,10 @@ fn write_tables(
         .iter()
         .position(|name| name == "clipped_gap")
         .ok_or("missing clipped_gap")?;
+    let window = names
+        .iter()
+        .position(|name| name == "try_window")
+        .ok_or("missing try_window")?;
     let mut archive = tempfile::NamedTempFile::new_in(dest)?;
     let mut input = tempfile::tempfile_in(work)?;
     let mut child = Command::new(native)
@@ -466,6 +474,9 @@ fn write_tables(
         }
         for [a, b, c, d] in GAP_CASES {
             writeln!(stream, "{gap} {a} {b} {c} {d}")?;
+        }
+        for [first, tick, last] in TRY_WINDOW_CASES {
+            writeln!(stream, "{window} {first} {tick} {last}")?;
         }
         for axis in 1..=3 {
             writeln!(stream, "{clock} {axis}")?;
@@ -505,7 +516,7 @@ fn write_tables(
     Ok(())
 }
 
-// verus-boundary bfa7d77d9bc7aaf2c8a3ec74714210b0a25ff286dde3df520a4d32cdbb1eb961 Decode exactly the requested table rows and stream validated rat_step bytes
+// verus-boundary 72cca975c8e08407a2f6d72edfdf96358a43e20ff97bf331bf9a9e523a346ffa Decode exactly the requested table rows and stream validated rat_step bytes
 pub fn read_tables(
     trace: &trace::Trace,
     states: usize,
@@ -538,6 +549,12 @@ pub fn read_tables(
         let (active, result) = trace::reply(&mut output, &mut line)?;
         if !decision::valid_gap(x, active, result) {
             return Err(format!("invalid native clipped_gap output for {x:?}").into());
+        }
+    }
+    for p in TRY_WINDOW_CASES {
+        let (active, [span]) = trace::reply(&mut output, &mut line)?;
+        if !decision::valid_try_window(p, active, span) {
+            return Err(format!("invalid native try_window output for {p:?}").into());
         }
     }
     let mut clock = [0; 6];

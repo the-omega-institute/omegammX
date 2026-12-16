@@ -1,0 +1,13 @@
+module mm4::measurement;
+fn try_window(first: Nat[8], tick: Nat[8], last: Nat[8]) -> (bool, Nat[8])
+    witness(first=3,tick=5,last=8)
+    requires first <= tick
+    ensures result.0 == true ==> (last >= tick && result.1 == last - first)
+    ensures result.0 == false ==> (exists i in 0..1 => last < tick) && result.1 == 0
+{
+    if last >= tick {
+        return (true, mm4::window::window(first,tick,last));
+    } else {
+        return (false, 0);
+    }
+}

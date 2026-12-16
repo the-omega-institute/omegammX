@@ -394,6 +394,27 @@ assert_eq!(omega_window([7, 7, 7]), (true, [0]));
 assert_eq!(omega_window([0, 255, 255]), (true, [255]));
 ```
 
+[try_window](packages/mm4_observer/try_window.omega) accepts the same
+three 8-bit times when `first <= tick`. The driver rejects `first > tick`
+or any time above 255. If `tick <= last`, the function calls `window`.
+An expired window returns `(false, [0])` without subtracting, even when
+`last` precedes `first`. Check the flag to distinguish expiry from a
+valid zero span.
+
+```rust
+use omega_science::omega_try_window;
+assert_eq!(omega_try_window([3, 5, 8]), (true, [5]));
+assert_eq!(omega_try_window([5, 5, 5]), (true, [0]));
+assert_eq!(omega_try_window([0, 255, 255]), (true, [255]));
+assert_eq!(omega_try_window([3, 5, 4]), (false, [0]));
+assert_eq!(omega_try_window([255, 255, 0]), (false, [0]));
+```
+
+The build sends these five cases to driver function 20. During the same
+cube traversal, it checks the generated Rust against the independent
+[Verus formula](src/decision.rs) on all 2,829,056 live and 5,592,320
+expired triples.
+
 [cap_reading](packages/mm4_observer/cap_reading.omega) returns the smaller
 of an unsigned 128-bit reading and an explicit ceiling. Each number uses
 two 64-bit words, low word first. For the input `[0, 1, 1, 0]` the
