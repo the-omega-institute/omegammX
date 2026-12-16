@@ -415,6 +415,27 @@ cube traversal, it checks the generated Rust against the independent
 [Verus formula](src/decision.rs) on all 2,829,056 live and 5,592,320
 expired triples.
 
+[margin](packages/mm4_observer/margin.omega) takes three 8-bit times
+`[first, tick, last]` with `5 <= first <= tick` and `last <= 250`.
+When `tick <= last`, the observation interval extends five units on
+each side of `tick`. Its endpoints can reach 0 and 255. A tick from
+251 through 255 is always expired and returns `(false, [0, 0])`.
+The driver rejects inputs outside the stated domain.
+
+```rust
+use omega_science::omega_margin;
+assert_eq!(omega_margin([5, 7, 10]), (true, [2, 12]));
+assert_eq!(omega_margin([5, 5, 5]), (true, [0, 10]));
+assert_eq!(omega_margin([5, 250, 250]), (true, [245, 255]));
+assert_eq!(omega_margin([5, 251, 250]), (false, [0, 0]));
+assert_eq!(omega_margin([255, 255, 0]), (false, [0, 0]));
+```
+
+The build sends these examples to driver function 21. In the same cube
+traversal, the [Verus check](src/decision.rs) validates all 2,511,496
+live intervals by checking their midpoint and width, and requires two
+zeros and a false flag on all 5,426,630 expired inputs.
+
 [cap_reading](packages/mm4_observer/cap_reading.omega) returns the smaller
 of an unsigned 128-bit reading and an explicit ceiling. Each number uses
 two 64-bit words, low word first. For the input `[0, 1, 1, 0]` the

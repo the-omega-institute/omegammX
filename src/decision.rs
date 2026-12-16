@@ -139,6 +139,25 @@ pub fn valid_try_window(p: [u64; 3], active: bool, span: u64) -> (ok: bool)
     }
 }
 
+/// Check the midpoint and width without subtracting from an expired tick.
+pub fn valid_margin(p: [u64; 3], active: bool, bounds: [u64; 2]) -> (ok: bool)
+    ensures ok == (5 <= p[0] <= p[1] <= 255 && p[2] <= 250 && if p[1] <= p[2] {
+        active && bounds[0] == p[1] - 5 && bounds[1] == p[1] + 5
+    } else {
+        !active && bounds[0] == 0 && bounds[1] == 0
+    }),
+    ok ==> bounds[0] <= bounds[1] <= 255,
+{
+    let [first, tick, last] = p;
+    let [lo, hi] = bounds;
+    if first < 5 || first > tick || tick > 255 || last > 250 { return false; }
+    if tick > last {
+        !active && lo == 0 && hi == 0
+    } else {
+        active && lo <= 245 && lo + 5 == tick && lo + 10 == hi
+    }
+}
+
 #[cfg(verus_keep_ghost)]
 #[cfg(omega_generated)]
 fn check_generated_windows(p: [u64; 3]) -> (ok: bool)
@@ -149,6 +168,10 @@ fn check_generated_windows(p: [u64; 3]) -> (ok: bool)
     if p[1] <= p[2] {
         let (hit, [width]) = generated::omega_window(p);
         assert!(valid_window(p, hit, width));
+    }
+    if p[0] >= 5 && p[2] <= 250 {
+        let (live, bounds) = generated::omega_margin(p);
+        assert!(valid_margin(p, live, bounds));
     }
     valid_try_window(p, active, span)
 }

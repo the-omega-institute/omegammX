@@ -1,0 +1,14 @@
+module mm4::uncertainty;
+
+fn margin(first: Nat[8], tick: Nat[8], last: Nat[8]) -> (bool, Reg[2,8])
+    witness(first=5,tick=7,last=10)
+    requires 5 <= first && first <= tick && last <= 250
+    ensures result.0 == true ==> (last >= tick && result.1[0] == tick - 5 && result.1[1] == tick + 5)
+    ensures result.0 == false ==> (exists i in 0..1 => last < tick) && result.1 == [0,0]
+{
+    if last >= tick {
+        return (true, [tick - 5,tick + 5]);
+    } else {
+        return (false, [0,0]);
+    }
+}

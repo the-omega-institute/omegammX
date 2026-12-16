@@ -193,6 +193,19 @@ assert_eq!(omega_try_window([255, 255, 0]), (false, [0]));
 
 构建将这五组输入交给驱动的 20 号函数。遍历同一个立方体时，还会用[独立的 Verus 公式](src/decision.rs)逐一核对生成的 Rust 函数，覆盖 2,829,056 个有效窗口和 5,592,320 个过期窗口。
 
+[margin](packages/mm4_observer/margin.omega) 接收三个 8 位时刻 `[first, tick, last]`，要求 `5 <= first <= tick` 且 `last <= 250`。`tick <= last` 时，观测区间以 `tick` 为中心，两边各延伸 5 个单位，端点可达 0 和 255。当前时刻为 251 至 255 时，窗口必然过期，返回 `(false, [0, 0])`。违反输入前提或超出 8 位的读数由驱动拒绝。
+
+```rust
+use omega_science::omega_margin;
+assert_eq!(omega_margin([5, 7, 10]), (true, [2, 12]));
+assert_eq!(omega_margin([5, 5, 5]), (true, [0, 10]));
+assert_eq!(omega_margin([5, 250, 250]), (true, [245, 255]));
+assert_eq!(omega_margin([5, 251, 250]), (false, [0, 0]));
+assert_eq!(omega_margin([255, 255, 0]), (false, [0, 0]));
+```
+
+构建将这些样例交给驱动的 21 号函数。在同一次立方体遍历中，[Verus 公式](src/decision.rs)逐一核对 2,511,496 个有效区间的中点和宽度，并检查 5,426,630 组过期输入都返回 false 和两个零。
+
 [clipped_gap](packages/mm4_observer/clipped_gap.omega) 接受任意两个 128 位无符号数，包括零。输入依次为读数低字、读数高字、基准低字、基准高字。读数不小于基准时返回 true 和精确差值，否则返回 false 和常量零。输出也按低字在前排列。
 
 ```rust

@@ -341,6 +341,38 @@ fn try_window_distinguishes_expiry_from_invalid_input_and_zero_span() {
 }
 
 #[test]
+fn margin_checks_both_endpoints_and_allows_expired_ticks_above_250() {
+    use court::decision::valid_margin;
+    for (p, live, bounds) in [
+        ([5, 7, 10], true, [2, 12]),
+        ([5; 3], true, [0, 10]),
+        ([250; 3], true, [245, 255]),
+        ([5, 6, 5], false, [0, 0]),
+        ([5, 251, 250], false, [0, 0]),
+        ([255, 255, 0], false, [0, 0]),
+    ] {
+        assert!(valid_margin(p, live, bounds));
+        assert!(!valid_margin(p, !live, bounds));
+        let [lo, hi] = bounds;
+        assert!(!valid_margin(p, live, [lo ^ 1, hi]));
+        assert!(!valid_margin(p, live, [lo, hi ^ 1]));
+        assert!(!valid_margin(p, live, [u64::MAX, hi]));
+    }
+    for p in [[4, 5, 5], [6, 5, 5], [5, 5, 251], [5, 5, 256]] {
+        assert!(!valid_margin(p, true, [0, 10]));
+    }
+    for p in [
+        [4, 5, 0],
+        [6, 5, 0],
+        [5, 255, 251],
+        [5, 256, 250],
+        [u64::MAX; 3],
+    ] {
+        assert!(!valid_margin(p, false, [0, 0]));
+    }
+}
+
+#[test]
 fn rescale_requires_exact_doubles_and_a_positive_denominator() {
     use court::decision::valid_rescale;
     for n in 0..=127 {
@@ -1245,6 +1277,7 @@ fn driver_output_requires_every_table_row_and_eof() {
     data.push_str("true [18446744073709551615, 0]\ntrue [18446744073709551615, 1]\n");
     data.push_str("true [18446744073709551615, 18446744073709551615]\ntrue [1, 0]\n");
     data.push_str("true [5]\ntrue [0]\ntrue [255]\nfalse [0]\nfalse [0]\n");
+    data.push_str("true [2, 12]\ntrue [0, 10]\ntrue [245, 255]\nfalse [0, 0]\nfalse [0, 0]\n");
     data.push_str("true [3]\ntrue [1]\ntrue [2]\n");
     let expected = reference_table();
     for row in expected.chunks_exact(2) {
@@ -1270,6 +1303,9 @@ fn driver_output_requires_every_table_row_and_eof() {
     reject(&data.replacen("true [0]", "false [0]", 1));
     reject(&data.replacen("true [255]", "true [254]", 1));
     reject(&data.replacen("false [0]", "true [0]", 1));
+    reject(&data.replacen("true [2, 12]", "true [12, 2]", 1));
+    reject(&data.replacen("true [245, 255]", "true [245, 254]", 1));
+    reject(&data.replacen("false [0, 0]\ntrue [3]", "true [0, 0]\ntrue [3]", 1));
     reject(&data.replacen("true [3]", "true [1]", 1));
     reject(&data.replacen("true [2]\nfalse [0]", "true [2]\nfalse [1]", 1));
     reject(data.strip_suffix("true [0]\n").unwrap());
