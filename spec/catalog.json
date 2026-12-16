@@ -13,6 +13,7 @@
         "核对三轴坐标 (x,y,z) 变为 (y,z,x)，其正基向量像依次为 Z、X、Y。三次置换回到原坐标。",
         "对全部八位三轴点 (x,y,z)，核对 coordinate 按轴号 0、1、2 分别返回 x、y、z。拒绝任一坐标超过 255 或轴号超过 2 的输入。",
         "在步长 1/4 的 729 个格点上，先按输入轴反射再按六种次序重排。逐一核对生成的 symmetry 的 34,992 组结果，检查 48 种带符号置换、2,304 个复合、逆和相邻步长，拒绝非法坐标、反射位和次序。",
+        "在 729 个格点上核对 chamber 返回按升序排列的三个 min(t,8-t)。拒绝任一槽超过 8 的输入。检查代表点再次映射不变、每个点的 48 个对称像与其代表相同，以及 35 个代表恰好区分所有轨道。",
         "按最低有效字在前的顺序传递多字格点。检查 128 位前移的低字进位和 256 位后移的连续借位，保留独立寄存器语义。",
         "观察者的 clipped_gap 对任意两个 128 位无符号数计算截断差。读数小于基准返回 false 和常量零，否则返回 true 和精确差。核对生成模块及电路的标志和两字结果，包括相等、跨字借位与最大读数。",
         "同一个一维格点模板按 8、16 位顺序生成反射函数，各自验证 x <= span 时返回 span - x。检查端点交换、二次反射还原，以及跨度 256 只在 16 位有效。",
@@ -53,7 +54,8 @@
         "https://github.com/the-omega-institute/omegammX/issues/161",
         "https://github.com/the-omega-institute/omegammX/issues/163",
         "https://github.com/the-omega-institute/omegammX/issues/165",
-        "https://github.com/the-omega-institute/omegammX/issues/173"
+        "https://github.com/the-omega-institute/omegammX/issues/173",
+        "https://github.com/the-omega-institute/omegammX/issues/177"
       ]
     },
     {

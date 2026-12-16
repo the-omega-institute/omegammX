@@ -184,7 +184,7 @@ fn compiler(work: &Path, lock: &Lock) -> Result<Compiler> {
     Ok(compiler)
 }
 
-// verus-boundary da62958f7a82d78931110c21513742e3983fb23e45bd9d8794e2fe41946931e6 Run the compiler, verified axis, symmetry, window and fraction traversals, mediant probes and Cargo and publish artifacts
+// verus-boundary 0330d46a2bb937051b9d993fb113bbd8318a44c7993bacd5ba5b5124cd0cbc5f Run the compiler, verified axis, symmetry, chamber, window and fraction traversals, mediant probes and Cargo and publish artifacts
 fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Result<()> {
     let packages = lock
         .packages
@@ -226,6 +226,7 @@ fn build(work: &Path, lock: &Lock, genesis: &Path, compiler: &Compiler) -> Resul
     println!("Verified both axis formulas and round trips on all 16777216 native points");
     println!("Verified all three coordinate projections on all 16777216 native points");
     println!("Verified all 48 native symmetries on all 729 quarter-grid points");
+    println!("Verified chamber on 729 points, their representatives and all 34992 symmetry images");
     println!("Verified the native window span on every ordered 8-bit triple");
     println!("Verified native try_window on every 8-bit triple with first <= tick");
     println!(
@@ -419,7 +420,7 @@ pub fn check_gap_circuit(circuit: &[u8], report: &[u8], cases: &[[u64; 4]]) -> R
     Ok(())
 }
 
-// verus-boundary 4bbc3048705ee191a97f330faa41a0892d67b3a0f2fa56b217c16c9dab4623e7 Stream native observations and driver requests to files and publish after both successful exits
+// verus-boundary 10a2472e7aa9a09423de27ba253d035f6eb37659d69f5e0a7a0533781d27a4f3 Stream native observations and driver requests to files and publish after both successful exits
 fn write_tables(
     work: &Path,
     names: &[String],
@@ -488,6 +489,11 @@ fn write_tables(
             .ok_or("missing symmetry")?;
         let [x, y, z, fx, fy, fz, order] = SYMMETRY;
         writeln!(stream, "{symmetry} {x} {y} {z} {fx} {fy} {fz} {order}")?;
+        let chamber = names
+            .iter()
+            .position(|n| n == "chamber")
+            .ok_or("missing chamber")?;
+        writeln!(stream, "{chamber} {x} {y} {z}")?;
         for [a, b, c, d] in PAIRS {
             writeln!(stream, "{mediant} {a} {b} {c} {d}")?;
             writeln!(stream, "{mediant} {c} {d} {a} {b}")?;
@@ -548,7 +554,7 @@ fn write_tables(
     Ok(())
 }
 
-// verus-boundary 22427f68db7c4818341b11ef4b7aabdfb4804a9de5a36d936d3c01c7e1e48659 Decode exactly the requested table rows and stream validated rat_step bytes
+// verus-boundary fb250fce246ebec37aa9dd10e72eec992bebc003751b18dc128ed9f22acc6f3e Decode exactly the requested table rows and stream validated rat_step bytes
 pub fn read_tables(
     trace: &trace::Trace,
     states: usize,
@@ -571,6 +577,11 @@ pub fn read_tables(
     let (active, result) = trace::reply(&mut output, &mut line)?;
     if !decision::valid_symmetry(SYMMETRY, active, result) {
         return Err("invalid native symmetry".into());
+    }
+    let (active, result) = trace::reply(&mut output, &mut line)?;
+    let [x, y, z, ..] = SYMMETRY;
+    if !decision::valid_chamber([x, y, z], active, result) {
+        return Err("invalid native chamber".into());
     }
     for [a, b, c, d] in PAIRS {
         let (ab, [p, q]) = trace::reply(&mut output, &mut line)?;
@@ -629,7 +640,7 @@ pub fn read_tables(
     Ok((sum, clock))
 }
 
-// verus-boundary 76e60e4fbf05849d69dad2ecf9175f708139e7b8953692dc25988374e3331e8d Decode compiler JSON in driver order and select coverage and expected output wires by function name
+// verus-boundary 2e6f26598494e33c12ab5fa0b9937e44baecb6ff42788a1791707ce6aa99ccf5 Decode compiler JSON in driver order and select coverage and expected output wires by function name
 pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Result<()> {
     let report: Report = serde_json::from_slice(bytes)?;
     let mut names: BTreeSet<_> = expected.iter().collect();
@@ -645,6 +656,8 @@ pub fn check_report(bytes: &[u8], expected: &[String], guarded: &[String]) -> Re
             "uncycle_axes" => Some((192, [131, 3, 67], 1, Some(3))),
             // The pinned symmetry circuit ends each bit with a five-gate select.
             "symmetry" => Some((448, [8824, 9144, 9464], 5, None)),
+            // The last compare-exchange only rewrites the two lower slots.
+            "chamber" => Some((192, [6025, 6345, 5195], 5, None)),
             _ => None,
         };
         if let Some((input_bits, starts, stride, _)) = axes

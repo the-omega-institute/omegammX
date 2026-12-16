@@ -1287,6 +1287,7 @@ fn driver_output_requires_every_table_row_and_eof() {
     data.push_str("true [2, 3, 1]\ntrue [3, 1, 2]\n");
     data.push_str("true [1]\ntrue [2]\ntrue [3]\n");
     data.push_str("true [5, 0, 5]\n");
+    data.push_str("true [0, 3, 3]\n");
     for (pair, left, right) in [
         ([2, 5], [1, 3, 2, 5], [2, 5, 1, 2]),
         ([127, 128], [0, 1, 127, 128], [127, 128, 127, 127]),
@@ -1320,6 +1321,8 @@ fn driver_output_requires_every_table_row_and_eof() {
     reject(&data.replacen("true [2]", "false [2]", 1));
     reject(&data.replacen("true [5, 0, 5]", "false [5, 0, 5]", 1));
     reject(&data.replacen("[5, 0, 5]", "[0, 5, 5]", 1));
+    reject(&data.replacen("true [0, 3, 3]", "false [0, 3, 3]", 1));
+    reject(&data.replacen("[0, 3, 3]", "[0, 2, 3]", 1));
     reject(&data.replacen("true [2, 5]", "false [2, 5]", 1));
     reject(&data.replacen("true [1, 3, 2, 5]", "false [1, 3, 2, 5]", 1));
     reject(&data.replacen("[1, 3, 2, 5]", "[2, 5, 1, 2]", 1));
@@ -1501,6 +1504,36 @@ fn signed_actions_preserve_neighbor_arcs_and_are_closed() {
 }
 
 #[test]
+fn chamber_preserves_ties_and_has_35_representatives() {
+    use court::decision::valid_chamber;
+    let mut reps = std::collections::BTreeSet::new();
+    for k in 0..729u64 {
+        let p = [k % 9, k / 9 % 9, k / 81];
+        let mut r = p.map(|v| v.min(8 - v));
+        r.sort_unstable();
+        assert!(valid_chamber(p, true, r));
+        assert!(valid_chamber(r, true, r));
+        assert!(!valid_chamber(p, false, r));
+        for i in 0..3 {
+            let mut wrong = r;
+            wrong[i] ^= 1;
+            assert!(!valid_chamber(p, true, wrong));
+        }
+        reps.insert(r);
+    }
+    assert_eq!(reps.len(), 35);
+    assert!(!valid_chamber([3, 5, 8], true, [3, 0, 3]));
+    for i in 0..3 {
+        for bad in [9, 15, 16, u64::MAX] {
+            let mut p = [4; 3];
+            p[i] = bad;
+            assert!(!valid_chamber(p, true, [4; 3]));
+            assert!(!valid_chamber([4; 3], true, p));
+        }
+    }
+}
+
+#[test]
 fn symmetry_rejects_invalid_inputs_and_wrong_images() {
     use court::decision::valid_symmetry;
     let p = [3, 5, 8, 1, 0, 1, 3];
@@ -1613,36 +1646,40 @@ fn mapped_outputs_keep_lane_order_and_exclude_site_records() {
 }
 
 #[test]
-fn symmetry_report_binds_all_three_outputs_to_the_pinned_circuit() {
-    let wires: Vec<u16> = (8824..=9779).step_by(5).collect();
+fn axis_reports_bind_all_three_outputs_to_the_pinned_circuits() {
+    check_axis_report("symmetry", 448, [8824, 9144, 9464], 26, 47);
+    check_axis_report("chamber", 192, [6025, 6345, 5195], 15, 27);
+}
+
+fn check_axis_report(name: &str, bits: u16, starts: [u16; 3], nodes: u16, obligations: u16) {
+    let wires = starts.map(|first| (0..64).map(|i| first + i * 5).collect::<Vec<_>>());
     let row = json!({
-        "name": "symmetry", "nodes": 26, "obligations": 47,
+        "name": name, "nodes": nodes, "obligations": obligations,
         "active": 5000, "fallback": 0, "cases": 5000,
-        "finite": {"active": 2, "input_bits": 448, "fallback": [],
-                   "result": wires.chunks_exact(64).collect::<Vec<_>>()}
+        "finite": {"active": 2, "input_bits": bits, "fallback": [], "result": wires}
     });
     let check = |entry| {
         let report = json!({"functions":[entry], "diff_test":5000});
-        check_report(
-            &serde_json::to_vec(&report).unwrap(),
-            &["symmetry".into()],
-            &[],
-        )
+        check_report(&serde_json::to_vec(&report).unwrap(), &[name.into()], &[])
     };
     check(row.clone()).unwrap();
-    let mut swapped = row.clone();
-    swapped["finite"]["result"]
-        .as_array_mut()
-        .unwrap()
-        .swap(0, 1);
-    assert!(check(swapped).is_err());
-    for i in 0..192 {
-        let mut bad = row.clone();
-        bad["finite"]["result"][i / 64][i % 64] = json!(wires[i] - 1);
-        assert!(check(bad).is_err(), "output bit {i}");
+    for (a, b) in [(0, 1), (1, 2), (0, 2)] {
+        let mut swapped = row.clone();
+        swapped["finite"]["result"]
+            .as_array_mut()
+            .unwrap()
+            .swap(a, b);
+        assert!(check(swapped).is_err(), "{name} swapped {a} and {b}");
+    }
+    for (axis, lane) in wires.iter().enumerate() {
+        for (i, wire) in lane.iter().enumerate() {
+            let mut bad = row.clone();
+            bad["finite"]["result"][axis][i] = json!(wire - 1);
+            assert!(check(bad).is_err(), "{name} axis {axis} bit {i}");
+        }
     }
     for (key, value) in [
-        ("/finite/input_bits", json!(447)),
+        ("/finite/input_bits", json!(bits - 1)),
         ("/finite/active", json!(1)),
         ("/finite/fallback", json!([[1]])),
         ("/finite", json!(null)),

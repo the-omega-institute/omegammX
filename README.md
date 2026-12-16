@@ -360,6 +360,27 @@ the same check with signed basis images, verify all 2,304 compositions
 on every point, find each two-sided inverse and check that every
 neighboring pair stays one step (1/4) apart.
 
+[Chamber](packages/mm3_octarcon/chamber.omega), driver 24, maps a point
+to its orbit representative. It replaces each slot `t` with `min(t, 8 - t)`
+and sorts the three slots in ascending order, keeping ties. The driver
+rejects a slot above 8. Each point can reach its representative by
+reflections and permutations. Every point in that orbit maps to the
+same representative. The 35
+sorted triples in `0..=4` therefore distinguish all 35 orbits.
+
+```rust
+use omega_science::omega_chamber;
+assert_eq!(omega_chamber([3, 5, 8]), (true, [0, 3, 3]));
+```
+
+The contract specifies each output separately. The implementation swaps
+pairs with three comparisons. For the pinned circuit the build checks 192
+input bits, active wire 2, no fallback wires and three 64-bit outputs
+starting at 6025, 6345 and 5195, each with stride 5. The [Verus check](src/decision.rs)
+computes `4 - abs(t - 4)` and checks order, extremes and sum. The build
+runs the generated function on all 729 points, their representatives and
+all 34,992 symmetry images, checking that each returns the same representative.
+
 [Lattice translation](packages/mm3_octarcon/translation.omega) uses
 multiple 64-bit words for one coordinate. List the least significant
 word first and put all words of the starting point before the offset.
