@@ -1,6 +1,6 @@
 # The L0 kernel is pinned to the v1.0.0 release.
 omegamm0 = "72fd0dc6e00b1372a3241f5c99b406d055e9fdd4"
-omegalang = "1a564c98430e556a4a0ef9183c57cd95e0830e60"
+omegalang = "9cba8fe94db212dd957a9d0a8ddc4955498e7aae"
 genesis_sha256 = "b557b10b3fea4c2093cdf047bfd69127f3ec264f77ca9c9c9192e29fb3b9e825"
 mm0_rs = "741fc4ba9b64d1237a641372341aeff2987c45b3"
 mm0_c = "0d414c0bfdaaeb7fea571895127abc1fa5a3d956"
