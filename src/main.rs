@@ -51,7 +51,7 @@ struct Coverage {
     finite: Option<Outputs>,
 }
 
-#[derive(Deserialize, PartialEq)]
+#[derive(Deserialize, Serialize, PartialEq)]
 struct Outputs {
     input_bits: u16,
     active: u16,

@@ -52,7 +52,9 @@ assert_eq!(omega_interval_step([1, 3, 1, 2, 1]), (true, [2, 5, 1, 2]));
 
 [finite.toml](finite.toml) 按函数固定整个包文件和电路的 SHA-256 摘要，并按声明顺序展开寄存器中的输入。每个输入字占八个小端字节。隔离作业从基线提交取历史清单，禁止修改或删除已有记录。首次迁移时核对清单整体摘要。此后新增函数要用独立源文件，核对前提、违规输出和见证后再追加记录。同一电路允许换用另一份有效的 LRAT 推导。独立作业通过 `omegamm0-cli finite` 验证全部有限电路证书，无需安装 omegalang 或求解器。
 
-对 `rescale`，隔离作业还会核对 `finite.toml` 固定的原电路和输出线。`finite/rescale.outputs.json` 保存编译报告中简化前后的线号。`omegamm0-cli substitute` 核验共用的 `xor-self` 规则、两张电路图和 OS01 替换表。科研仓再按表逐位核对分支标志、结果和回退输出。结论从已审阅的原图及输出开始，源码到原图的翻译仍依赖编译器。
+每条记录也固定已验收归档中的公开接线。摘要覆盖依次包含 `input_bits`、`active`、`result` 和 `fallback` 的紧凑 JSON，保留各槽和位的原顺序。生产和隔离验证都对照 `report.json` 核对每个函数。交换成功和回退的接线可能通过电路与证书本身的检查，因此独立作业也接收并核对输出报告。
+
+对 `rescale`，隔离作业还会核对 `finite.toml` 固定的原电路和替换证据。`finite/rescale.outputs.json` 保存编译报告中简化前后的线号。`omegamm0-cli substitute` 核验共用的 `xor-self` 规则、两张电路图和 OS01 替换表。科研仓再按表逐位核对分支标志、结果和回退输出。结论从已审阅的原图及输出开始，源码到原图的翻译仍依赖编译器。
 
 Linux 环境需安装 Git、支持 Rust 2024 的工具链、GCC、curl、tar、sha256sum、unzip，并能访问 GitHub 和 Cargo。若 PATH 缺少 Bitwuzla，编译器自举脚本可在支持的平台上自行下载。进入仓库根目录执行以下命令。
 
