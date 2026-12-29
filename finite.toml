@@ -2,114 +2,133 @@
 # Each source hash binds the entire package, including shared declarations.
 [add]
 circuit_sha256 = "497ee1ee390c037505f0abac9b7bd3c16b84e3c8c1f361d52dd83bb2cf359ae3"
+wire_sha256 = "a087653cd5e5297d58de87e83c4a3821d1886b144781e79e476d3ad76a39d18d"
 source = "packages/mm1_arith/add.omega"
 source_sha256 = "46a275ee576ee3889b3bbad252099db34712878c205429d653fc9e76bb23cdfc"
 inputs = [1, 2]
 
 [transfer]
 circuit_sha256 = "e9777c1a0aafc06be8420b964b8ec60983cc3b2bdcc3a809a0dad0b1bbe01eac"
+wire_sha256 = "68bf78668548416e26a8ef77760e5ed26e1256fee426791ac68bec4581a268d8"
 source = "packages/mm2_fractran/transfer.omega"
 source_sha256 = "98363038af9390e876ac9e9793783c303cf941b31c512942c45b7fb472194e7e"
 inputs = [1, 0, 1, 0, 0, 1]
 
 [rat_step]
 circuit_sha256 = "ad9c05989f45d95e17e9db408a1329d394d9818da73b42ad818c70d0baaa5b89"
+wire_sha256 = "c2cc76d43c938d1842c218e046b92ab4a941a07216d80bb8185d72fbdb031e71"
 source = "packages/mm1_arith/rat_step.omega"
 source_sha256 = "06a3f1b216895643743011d08941631c1fe1c3be4e6721409b71b084554a3fbe"
 inputs = [12, 8]
 
 [arc3]
 circuit_sha256 = "83cc60b81bf3d346f28ad82e443b13c3a63fbe4eedbe696bdd956a1a11dc72bd"
+wire_sha256 = "81cb44d9f581cff75062d1feb8e2bddb45a91bc004e08ad6e76fa086e00d4253"
 source = "packages/mm3_octarcon/arc.omega"
 source_sha256 = "8f618fe41abfc58266ecae102b2f6244058d206f19cf9cd48dd2bdec2fd3fa01"
 inputs = [1, 1, 1]
 
 [clock_gap]
 circuit_sha256 = "92f90da97b88e464442964ee313a0fc298e6f644d01ba970c9f3cdbc0916698b"
+wire_sha256 = "71cbdd7c601fb61dd41d1313575d22ff15f13c917ad08f56d63223df2be87766"
 source = "packages/mm4_observer/clock.omega"
 source_sha256 = "300bdd42388105575a7563a91aeb4a11b0c4187fce8e447124981e047837de28"
 inputs = [3, 1]
 
 [axis_cost]
 circuit_sha256 = "cf752124311f14f68c2bd4d85553e8755655b6d09ba4c5cd7ddb303bca79cdc0"
+wire_sha256 = "7e3cd54d290bfe0e0fe3227e9e3ca881a8e190aecba257374c734d38a83ecbc6"
 source = "packages/mm4_observer/clock.omega"
 source_sha256 = "300bdd42388105575a7563a91aeb4a11b0c4187fce8e447124981e047837de28"
 inputs = [2]
 
 [mediant]
 circuit_sha256 = "bc4982120b6f6d922b9dc32b9dfade91a0e6d27ea0b303c1fe238832d562ec03"
+wire_sha256 = "1f0d6652641c03a27b5cfe2bc17cdc26ec7291f96f33d06e7121ce58c9d1eb91"
 source = "packages/mm1_arith/mediant.omega"
 source_sha256 = "0f01643931ad7dac586aac461c45cfc1d0fdbee2d256cead2b25b6b6aadd1322"
 inputs = [1, 3, 1, 2]
 
 [reflect_b8]
 circuit_sha256 = "a22edba752bbc78910dd9ae3a48b7e751ff649a5941cd3d47405d8348eaa0466"
+wire_sha256 = "6cad739c74631354cad159a0af3c28779662a626d0bc66d7f1917c63cb6f9d78"
 source = "packages/mm3_octarcon/reflect.omega"
 source_sha256 = "9da7ad3112cc1924b20aff456fe122d5d718be6afe107d945359ef4344a824b9"
 inputs = [3, 10]
 
 [reflect_b16]
 circuit_sha256 = "3747346458260e4927deb8cf31bedb1a648a32c194fd890e7cbb6328e82928a1"
+wire_sha256 = "6cf98d81d104d0c946ebd7edb4fcde29bcc64da2401a57c5813463c385287ff8"
 source = "packages/mm3_octarcon/reflect.omega"
 source_sha256 = "9da7ad3112cc1924b20aff456fe122d5d718be6afe107d945359ef4344a824b9"
 inputs = [3, 10]
 
 [translate]
 circuit_sha256 = "d93c69a23e4e47bdc6b4c49f6a9a00beef167994c2e8c31b66f95b6ce48a7c98"
+wire_sha256 = "ade7cfcd0631781387736aaf8cc221cc232b800cc2c2d59e9f9cd0a32dfaaa71"
 source = "packages/mm3_octarcon/translation.omega"
 source_sha256 = "8123066a2ded6fa2898dab22ac2d371e82f93c0532cb9fc632f4e2a373e0a725"
 inputs = [18446744073709551615, 0, 1, 0]
 
 [retreat]
 circuit_sha256 = "22190e2e9e0855f5a6c952faba87cf83fe9891fe2da846b695cdc0ca163f5fa4"
+wire_sha256 = "752430141dbadf9cde24795bd1b2baf3bfd36084b55d50b2adf01881bd3c4123"
 source = "packages/mm3_octarcon/translation.omega"
 source_sha256 = "8123066a2ded6fa2898dab22ac2d371e82f93c0532cb9fc632f4e2a373e0a725"
 inputs = [0, 0, 0, 1, 1, 0, 0, 0]
 
 [cycle_axes]
 circuit_sha256 = "cf1cff4958bf83afafd2efc4e39c46b30197b50ecb156c71a1eff41bbca52975"
+wire_sha256 = "e9322d654075072e5f2ad27da3bc8ef34400c3bd33f2926a87cbfba51171159c"
 source = "packages/mm3_octarcon/cycle_axes.omega"
 source_sha256 = "c92ed6b03956a73bdf0370eb3da92bcacbc3b781b0a46443110d810ba7efd130"
 inputs = [1, 2, 3]
 
 [exponent_total]
 circuit_sha256 = "3f84fff8cabf34cf2627166ff9c316e6977f80a57f0ab0126fcbb840250672f9"
+wire_sha256 = "3630945f58a5429af2bc6bfac6fce7baa90c2ccee7d818e9ab001050adfbac89"
 source = "packages/mm2_fractran/exponent_total.omega"
 source_sha256 = "e6ba1428fe3e53089476cc0124a371c4c63ae4da49ad2c3f017381bf8bf88743"
 inputs = [4, 6, 0, 0, 0, 0, 0, 0]
 
 [cap_reading]
 circuit_sha256 = "f6c715caa8ba05a14e2828fbcc4578cff229fb8cc527fa0f2f90a3d130b6f245"
+wire_sha256 = "905e02ea7f82cec0f303bdd1496d4f0007ef15af29ddcc91cefccf21e0e7dfe2"
 source = "packages/mm4_observer/cap_reading.omega"
 source_sha256 = "50b488ada6fd6a87204106224b5878911e1f0346dc705c9d8942cce0472d3f23"
 inputs = [0, 1, 1, 0]
 
 [spend]
 circuit_sha256 = "ca0629fb94352e3f3ec5c1167423a66c39d161c79cf10e34e26cb541044b2d10"
+wire_sha256 = "93770d759831bf633a9b74881d8a0f9ffb683551fd8730807e1156c8359b64b3"
 source = "packages/mm4_observer/budget.omega"
 source_sha256 = "098cb13a80582e4e9e60cd88f8637a41bab6b65c00b4b9f142001d445511d29f"
 inputs = [0, 1, 1, 0]
 
 [interval_step]
 circuit_sha256 = "4fbd93d1eb57a58e2fe933c0465a9c082e23189eba95778c33e68fb804bf8fc5"
+wire_sha256 = "9722438f2cad5b6fef005d94885d580db690fcf1576cf0502bdf1de8a2ce9fed"
 source = "packages/mm1_arith/interval_step.omega"
 source_sha256 = "4492225580b550f8922d23356658f46dad92071d9be600e6ef29990599fb08e6"
 inputs = [1, 3, 1, 2, 0]
 
 [clipped_gap]
 circuit_sha256 = "1a015ad2fc74b72dc652b95ccdb91b25e40038600c151b505a3713da9af94a0e"
+wire_sha256 = "531683b5fcb849a11d73d3438acb904b8efec9a6f2cd723caf6af2ef09a29e56"
 source = "packages/mm4_observer/clipped_gap.omega"
 source_sha256 = "2db97ca195b1c21bf11af28cc5ceada85c6116e257fd204e8a192403f2f62b9f"
 inputs = [0, 1, 1, 0]
 
 [uncycle_axes]
 circuit_sha256 = "47830f0fccf293b402b2edba3d8007c0c0c9e2a89a35d39a86f0659666e70011"
+wire_sha256 = "fec7aae7b8aafc23af25dffc37ea930f062309d2c548af2d50761df1d40f6c1e"
 source = "packages/mm3_octarcon/uncycle_axes.omega"
 source_sha256 = "14eed5a514a1559c12dc5872ea2299a61b746514dbb1bf08075ccd6b8aea50a3"
 inputs = [1, 2, 3]
 
 [rescale]
 circuit_sha256 = "1105cdfd2480f80da431a7d1b4b55f3d6080ef78f4ec19e861e2d55b1a4b9fb5"
+wire_sha256 = "ec26845206ef6a8aa9b8f7109eab00ff6fd50d32da69ecdf1e79e6fc5ef77988"
 source = "packages/mm1_arith/rescale.omega"
 source_sha256 = "55c9792895939f155f6e413ee5387785ca6ebf507a46149f0d0e7d5927d659a8"
 inputs = [1, 3]
@@ -120,36 +139,42 @@ outputs_sha256 = "b068d845ad9d536e1229c0b5ce90dd631941ceacfe7efe4ed4f4f1a2d713cc
 
 [window]
 circuit_sha256 = "fa569efb65e7aee759a05cd0fdec824320b7085a110acfb7862435d39972408f"
+wire_sha256 = "f36e7ee02f284148f7e52d687d0760482c0522d3c7d97c28df4da4e78d639bd7"
 source = "packages/mm4_observer/window.omega"
 source_sha256 = "1cc9aacf8fa976280830172246ad1367336ae03d0f619a17a34980e6708c8fcb"
 inputs = [3, 5, 8]
 
 [try_window]
 circuit_sha256 = "377e4d4a399eaf2263131f6cb1aaef596b20f48fe5a9bb77d6f305b3e5e01b9f"
+wire_sha256 = "c47c73ff7df56e9d39cb2d24f45a20e222babca769a134a67793bdfc495b60b2"
 source = "packages/mm4_observer/try_window.omega"
 source_sha256 = "649f164a2eb958670c8a4fdea4ee7f67c32d129539de7038b0102e3e1801e926"
 inputs = [3, 5, 8]
 
 [margin]
 circuit_sha256 = "de8ae71a8088cbb069251e17c818e3e3b4455ec35779fca4a475268c4e8d84a8"
+wire_sha256 = "4baece9a0f845bf14ba36026c8db69db1afac43b5d6ad94e173b57d04262d68c"
 source = "packages/mm4_observer/margin.omega"
 source_sha256 = "4b32a2d34df911bc9924373414984e9bf25690e43259e9fde76b75e9560bd2d2"
 inputs = [5, 7, 10]
 
 [coordinate]
 circuit_sha256 = "076b6ec2bd91f6397aa23389f95369d12a928751125cb4905b21207619c2e57f"
+wire_sha256 = "0e5da6b411695dc9dea36db42242c47eb5f589d993ebc7a36d4be47e60041c84"
 source = "packages/mm3_octarcon/coordinate.omega"
 source_sha256 = "d2b970985587f09799fa6c66a77a02f77ec61b99803e42a4230485b8403bcd6a"
 inputs = [3, 5, 8, 1]
 
 [symmetry]
 circuit_sha256 = "3af78523521e14c1987c8e01f7b47d2a3e5d4ee578370ce776bdb48f5abd5e4e"
+wire_sha256 = "fb061903302dcd98d3cec6d84f2572249eca24b3bc3d51f4a08749dc6f8d41bd"
 source = "packages/mm3_octarcon/symmetry.omega"
 source_sha256 = "01e379bf8a72dae34aa92d270bab415513513488ca9717fcd0fef0c10dcd028f"
 inputs = [3, 5, 8, 1, 0, 1, 3]
 
 [chamber]
 circuit_sha256 = "80081425826c4ee75ff6b1f1e289e74f7ddbdac8e017f745342ccae834cbb164"
+wire_sha256 = "57dec42214742afa30d64f69d94bde3977a5288d57f4698e1098daaffd96dd96"
 source = "packages/mm3_octarcon/chamber.omega"
 source_sha256 = "f820c9648ed84d97561ec291a4eebfe6749ac972ba1dbeaa3f1c6da2e8166ed5"
 inputs = [3, 5, 8]

@@ -10,17 +10,19 @@ use std::{
     process::Command,
 };
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Pin {
     source: PathBuf,
     source_sha256: String,
     inputs: Vec<u64>,
     circuit_sha256: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wire_sha256: Option<String>,
     substitution: Option<Substitution>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Substitution {
     before_sha256: String,
@@ -34,6 +36,19 @@ struct Wires {
     active: u16,
     result: Vec<Vec<u16>>,
     fallback: Vec<Vec<u16>>,
+}
+
+// verus-boundary 5d3b65399bd90f5b3182362491ea3035f382730482cc38710edc598af4f25dd2 Bind ordered public wires from the compiler report to the reviewed digest
+pub fn bind_wires(pin: &Pin, outputs: &serde_json::Value) -> Result<()> {
+    let wires = serde_json::from_value::<super::Outputs>(outputs.clone())?;
+    let digest = format!("{:x}", Sha256::digest(serde_json::to_vec(&wires)?));
+    if !decision::preserved(
+        pin.wire_sha256.as_deref().ok_or("missing wire pin")?,
+        Some(&digest),
+    ) {
+        return Err("unreviewed public wire map".into());
+    }
+    Ok(())
 }
 
 // verus-boundary d186e34d5a368be6e3ce06b4c5954b4055e87781c464623ae829d846a31a23d6 Decode the public output lists and the gate section of the L0-checked OS01 map
@@ -84,11 +99,20 @@ pub fn check_images(before: &[u8], plan: &[u8], outputs: &[u8]) -> Result<()> {
 
 pub type Pins = BTreeMap<String, Pin>;
 
-// verus-boundary 6f8d9f84b0a89fc1f17684903e2d76387b7c113262160e89302759c35288765f Serialize historical TOML records for decision::preserved
+// verus-boundary b3e593af8620178b8ddbec768b0952b1f51b594b7642d7c8f4bc5fa8b839fe36 Compare historical pins and allow a wire digest to be added to a record predating it
 pub fn history(previous: &Pins, current: &Pins) -> Result<()> {
     for (name, old) in previous {
         let prior = toml::to_string(old)?;
-        let new = current.get(name).map(toml::to_string).transpose()?;
+        let new = current
+            .get(name)
+            .map(|pin| {
+                let mut candidate = pin.clone();
+                if old.wire_sha256.is_none() {
+                    candidate.wire_sha256 = None;
+                }
+                toml::to_string(&candidate)
+            })
+            .transpose()?;
         if !decision::preserved(&prior, new.as_deref()) {
             return Err(format!("changed or missing finite pin for {name}").into());
         }
@@ -96,7 +120,7 @@ pub fn history(previous: &Pins, current: &Pins) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary ebefa85f860a4f3107bf66afe731264a58a373355ed8e93b1c6c5aa0919a1539 Join the declared package inventory with pins and hash source files
+// verus-boundary dd1cf392f243c06883f3a5e21fdab6b83b3431c9d0a3f13b27412f7505debaad Join the package inventory with source hashes and require every wire digest
 pub(super) fn load(lock: &Lock) -> Result<Pins> {
     let pins: Pins = toml::from_str(&fs::read_to_string("finite.toml")?)?;
     let names: BTreeSet<_> = lock.functions.iter().collect();
@@ -111,6 +135,9 @@ pub(super) fn load(lock: &Lock) -> Result<Pins> {
     for (name, pin) in &pins {
         if name.is_empty() || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_') {
             return Err("invalid finite function name".into());
+        }
+        if pin.wire_sha256.is_none() {
+            return Err(format!("missing wire pin for {name}").into());
         }
         let hash = format!("{:x}", Sha256::digest(fs::read(&pin.source)?));
         if !decision::preserved(&pin.source_sha256, Some(&hash)) {
@@ -141,7 +168,7 @@ pub fn bind(pin: &Pin, circuit: &[u8], witness: &[u8]) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary f9e3cf880ad6caa5e80c7200c157f6dfb2142da30c18011db35fbf03d6a8e460 Copy validated compiler outputs to the isolated job artifact
+// verus-boundary 26dc368c6415faf79100cfce4b24493cdc4ee68272f92be2974c7792d9f513e8 Bind the publisher's wires and certificates before copying the verified files
 pub(super) fn publish(out: &Path, dest: &Path, lock: &Lock) -> Result<()> {
     let from = out.join("finite");
     let to = dest.join("finite");
@@ -161,6 +188,7 @@ pub(super) fn publish(out: &Path, dest: &Path, lock: &Lock) -> Result<()> {
             .find(|r| r["name"] == name)
             .ok_or("missing function")?;
         let outputs = &row["finite"];
+        bind_wires(&pin, outputs).map_err(|e| format!("{name}: {e}"))?;
         if outputs.get("substitution").is_some() != pin.substitution.is_some() {
             return Err(format!("unexpected or missing substitution for {name}").into());
         }
@@ -189,16 +217,25 @@ pub(super) fn publish(out: &Path, dest: &Path, lock: &Lock) -> Result<()> {
     Ok(())
 }
 
-// verus-boundary 74332d32ba8d10e9c3687a914430f3e97a70b69a2f0aa716c85dd26f4eb2488d Read the baseline and proof files and invoke the pinned L0 reader
+// verus-boundary 4a8bdc82438e87478d76c4543c4e1499ff5aca9d2ceb53d42f5f4a3cc0f130f7 Independently bind public mappings and certificate inputs before invoking L0
 pub(super) fn verify(dest: &Path, lock: &Lock, checker: &Path, prior: &str) -> Result<()> {
     let pins = load(lock)?;
     history(&toml::from_str(&fs::read_to_string(prior)?)?, &pins)?;
     let dir = dest.join("finite");
+    let report_bytes = fs::read(dest.join("report.json"))?;
+    super::check_report(&report_bytes, &lock.functions, &lock.guarded)?;
+    let report: serde_json::Value = serde_json::from_slice(&report_bytes)?;
+    let rows = report["functions"].as_array().ok_or("missing functions")?;
     for (name, pin) in &pins {
         let circuit = dir.join(format!("{name}.ocirc"));
         let witness = dir.join(format!("{name}.witness"));
         bind(pin, &fs::read(&circuit)?, &fs::read(&witness)?)
             .map_err(|e| format!("{name}: {e}"))?;
+        let row = rows
+            .iter()
+            .find(|row| row["name"] == *name)
+            .ok_or("missing function")?;
+        bind_wires(pin, &row["finite"]).map_err(|e| format!("{name}: {e}"))?;
         if let Some(sub) = &pin.substitution {
             let original = dir.join(format!("{name}.before.ocirc"));
             let map = dir.join(format!("{name}.os01"));

@@ -603,15 +603,58 @@ fn previous_pins_admit_only_additions() {
     history(&new, &old).unwrap();
     new.insert("add".into(), first);
     history(&old, &new).unwrap();
+    let unpinned = text
+        .lines()
+        .filter(|line| !line.starts_with("wire_sha256 = "))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let earlier: Pins = toml::from_str(&unpinned).unwrap();
+    history(&earlier, &new).unwrap();
+    assert!(history(&old, &earlier).is_err());
     for (source, replacement) in [
         ("inputs = [1, 2]", "inputs = [1, 3]"),
         ("source_sha256 = \"", "source_sha256 = \"0"),
         ("circuit_sha256 = \"", "circuit_sha256 = \"0"),
+        ("wire_sha256 = \"", "wire_sha256 = \"0"),
         ("add.omega", "alternate.omega"),
     ] {
         let changed: Pins = toml::from_str(&text.replacen(source, replacement, 1)).unwrap();
         assert!(history(&old, &changed).is_err());
     }
+}
+
+#[test]
+fn public_wire_pins_include_both_branches_in_order() {
+    use court::finite::{Pin, bind_wires};
+    use sha2::{Digest, Sha256};
+
+    let digest = format!(
+        "{:x}",
+        Sha256::digest(br#"{"input_bits":2,"active":2,"result":[[3,4]],"fallback":[[4,3]]}"#)
+    );
+    let pin: Pin = toml::from_str(&format!(
+        "source = 'source.omega'\nsource_sha256 = ''\ncircuit_sha256 = ''\ninputs = []\nwire_sha256 = '{digest}'"
+    ))
+    .unwrap();
+    let source = json!({
+        "fallback": [[4,3]], "result": [[3,4]], "active": 2, "input_bits": 2,
+        "prefix": "finite/example",
+    });
+    bind_wires(&pin, &source).unwrap();
+    for (field, changed) in [
+        ("input_bits", json!(3)),
+        ("active", json!(1)),
+        ("result", json!([[4, 3]])),
+        ("fallback", json!([])),
+    ] {
+        let mut bad = source.clone();
+        bad[field] = changed;
+        assert!(bind_wires(&pin, &bad).is_err());
+    }
+    let mut swapped = source.clone();
+    swapped["result"] = source["fallback"].clone();
+    swapped["fallback"] = source["result"].clone();
+    assert!(bind_wires(&pin, &swapped).is_err());
 }
 
 #[test]
