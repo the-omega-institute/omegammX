@@ -49,7 +49,6 @@ jobs:
             target_universe/native_trace.json
             target_universe/rat_step.bin
             target_universe/axis_cost.bin
-            target_universe/report.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: checked-rust
@@ -57,6 +56,7 @@ jobs:
           if-no-files-found: error
           path: |
             target_universe/cargo_ws
+            target_universe/report.json
 
   verify:
     runs-on: ubuntu-24.04
@@ -71,6 +71,12 @@ jobs:
         with:
           name: closed-proof
           path: target_universe
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: checked-rust
+          path: ${{ runner.temp }}/checked-rust
+      - name: Stage the public output map for verification
+        run: cp "$RUNNER_TEMP/checked-rust/report.json" target_universe/report.json
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: billion-step-checkpoints
@@ -99,6 +105,8 @@ jobs:
             git show "$BASE:theorem_dag.json" > "$RUNNER_TEMP/prior.json"
           fi
           cargo run --locked --release -- history "$RUNNER_TEMP/prior.json"
+      - name: Keep the public output map in the checked Rust archive
+        run: mv target_universe/report.json "$RUNNER_TEMP/verified-output-map.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: verified-universe
